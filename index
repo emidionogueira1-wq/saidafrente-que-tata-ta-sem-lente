@@ -1,0 +1,2850 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Tata Caminhoneira — A Estrada Sem Fim</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    /* =========================================================================
+       ESTILOS GERAIS, TRAVA DE TELA MOBILE/DESKTOP E TEMA DIORAMA
+       ========================================================================= */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      position: fixed;
+      inset: 0;
+      background: #1a2433;
+      font-family: 'Nunito', sans-serif;
+    }
+
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+
+    #game-canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    #game-canvas-wrap canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Cartões de HUD com visual suave estilo diorama */
+    .hud-glass {
+      background: rgba(255, 250, 240, 0.90);
+      backdrop-filter: blur(8px);
+      border: 2.5px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+    }
+
+    .hud-dark {
+      background: rgba(15, 23, 42, 0.80);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Botões táteis estilo arcade fofinho */
+    .arcade-btn {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.1s ease;
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.38), 0 8px 18px rgba(0, 0, 0, 0.28);
+      touch-action: none;
+    }
+
+    .arcade-btn:active,
+    .arcade-btn.pressed {
+      transform: translateY(4px) scale(0.96);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.45), 0 3px 8px rgba(0, 0, 0, 0.25);
+      filter: brightness(1.08);
+    }
+
+    .cam-pill.active {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #ffffff;
+      border-color: #fef08a;
+      transform: scale(1.04);
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.45);
+    }
+
+    /* Animação de popup de combo / atropelamento */
+    @keyframes popFloat {
+      0% { transform: translate(-50%, 10px) scale(0.75); opacity: 0; }
+      20% { transform: translate(-50%, -6px) scale(1.08); opacity: 1; }
+      80% { transform: translate(-50%, -18px) scale(1); opacity: 1; }
+      100% { transform: translate(-50%, -34px) scale(0.92); opacity: 0; }
+    }
+
+    .combo-pop {
+      animation: popFloat 1.15s ease-out forwards;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.65); }
+      50% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
+    }
+
+    .turbo-ready {
+      animation: pulseGlow 1.2s infinite;
+    }
+
+    @keyframes driftPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.75); }
+      50% { box-shadow: 0 0 0 12px rgba(249, 115, 22, 0); }
+    }
+
+    .drift-charging {
+      animation: driftPulse 0.55s infinite;
+    }
+
+    /* Aviso suave de tela em pé no celular (pode dispensar) */
+    #portrait-banner {
+      display: none;
+    }
+
+    @media (max-width: 760px) and (orientation: portrait) {
+      #portrait-banner.show-hint {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- CONTAINER DO CANVAS 3D -->
+  <div id="game-canvas-wrap"></div>
+
+  <!-- AVISO OPCIONAL PARA DEITAR O CELULAR -->
+  <div id="portrait-banner" class="show-hint fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm bg-amber-400 text-slate-900 rounded-2xl px-3.5 py-2 shadow-xl border-2 border-white items-center justify-between gap-2">
+    <div class="text-xs font-extrabold leading-tight">📱 Dica: gire o celular deitado para enxergar melhor a cabine e a estrada!</div>
+    <button id="btn-dismiss-portrait" class="bg-slate-900 text-white text-[11px] font-bold px-2.5 py-1 rounded-xl shrink-0">OK</button>
+  </div>
+
+  <!-- HUD SUPERIOR PRINCIPAL -->
+  <header id="top-hud" class="hidden fixed top-2 left-2 right-2 z-30 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Bloco Esquerdo: Cronômetro 30 min, Bioma, Ladrões Atropelados & Combo -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <div class="hud-glass rounded-2xl px-3 py-1.5 flex items-center gap-2.5">
+        <div class="text-center">
+          <div class="text-[9px] font-black uppercase tracking-wider text-slate-500">JORNADA 30 MIN</div>
+          <div id="hud-timer" class="font-display text-lg sm:text-xl font-bold text-slate-800 leading-none">30:00</div>
+        </div>
+        <div class="h-7 w-[2px] bg-amber-200 rounded-full"></div>
+        <div class="text-center">
+          <div class="text-[9px] font-black uppercase tracking-wider text-rose-600">LADRÕES</div>
+          <div id="hud-thieves" class="font-display text-lg sm:text-xl font-bold text-rose-600 leading-none">0</div>
+        </div>
+        <div class="h-7 w-[2px] bg-amber-200 rounded-full"></div>
+        <div class="text-center">
+          <div class="text-[9px] font-black uppercase tracking-wider text-emerald-700">KM</div>
+          <div id="hud-km" class="font-display text-lg sm:text-xl font-bold text-emerald-700 leading-none">0.0</div>
+        </div>
+      </div>
+
+      <!-- Bioma Atual + Combo -->
+      <div class="hud-dark rounded-2xl px-3 py-1.5 text-white flex items-center gap-2">
+        <span id="hud-biome-icon" class="text-base">🌵</span>
+        <div>
+          <div id="hud-biome-name" class="font-display text-xs sm:text-sm font-bold leading-tight text-amber-200">Sertão Ensolarado</div>
+          <div id="hud-score" class="text-[10px] font-extrabold text-sky-200">0 pts • Combo x1</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloco Central: Seletor das 3 Perspectivas Trocáveis -->
+    <div class="hud-dark rounded-2xl p-1 flex items-center gap-1 pointer-events-auto">
+      <button data-cam="0" class="cam-pill active px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] sm:text-xs font-display font-bold text-slate-200 transition">
+        🪟 Cabine
+      </button>
+      <button data-cam="1" class="cam-pill px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] sm:text-xs font-display font-bold text-slate-200 transition">
+        🚛 Lateral
+      </button>
+      <button data-cam="2" class="cam-pill px-2.5 py-1.5 rounded-xl border border-transparent text-[11px] sm:text-xs font-display font-bold text-slate-200 transition">
+        🦅 Aérea GTA
+      </button>
+    </div>
+
+    <!-- Bloco Direito: Integridade, Combustível, Áudio, Pausa e Tela Cheia -->
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <div class="hud-glass rounded-2xl px-2.5 py-1.5 flex items-center gap-2.5">
+        <div class="w-16 sm:w-20">
+          <div class="flex justify-between text-[9px] font-black text-slate-600">
+            <span>🛡️ TRUCK</span><span id="hud-hp-txt">100%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-0.5">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+        <div class="w-16 sm:w-20">
+          <div class="flex justify-between text-[9px] font-black text-slate-600">
+            <span>⛽ DIESEL</span><span id="hud-fuel-txt">100%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-0.5">
+            <div id="hud-fuel-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-150" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-mute" class="hud-glass w-9 h-9 rounded-xl flex items-center justify-center text-base active:scale-90 transition" title="Som">🔊</button>
+      <button id="btn-pause" class="hud-glass w-9 h-9 rounded-xl flex items-center justify-center text-base active:scale-90 transition" title="Pausar">⏸️</button>
+      <button id="btn-fullscreen" class="hud-glass w-9 h-9 rounded-xl flex items-center justify-center text-base active:scale-90 transition" title="Tela Cheia">⛶</button>
+    </div>
+  </header>
+
+  <!-- MISSÃO ATIVA / ALERTA DE CHEFÃO -->
+  <div id="mission-bar" class="hidden fixed top-[62px] sm:top-[64px] left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+    <div id="mission-pill" class="bg-slate-900/80 backdrop-blur text-amber-200 border border-amber-300/60 rounded-full px-4 py-1 text-[11px] sm:text-xs font-extrabold shadow-lg whitespace-nowrap">
+      🎯 Missão da Tata: Atropele todos os ladrões de carga na pista!
+    </div>
+  </div>
+
+  <!-- BARRA DE HP DO COMBOIO / VAN CHEFÃO DOS LADRÕES -->
+  <div id="boss-bar-wrap" class="hidden fixed top-[96px] left-1/2 -translate-x-1/2 z-25 w-[86%] max-w-md pointer-events-none">
+    <div class="bg-rose-950/90 border-2 border-rose-400 rounded-2xl px-3.5 py-2 shadow-2xl">
+      <div class="flex justify-between items-center text-[11px] font-display font-bold text-rose-100 mb-1">
+        <span>🚨 VAN BLINDADA DOS LADRÕES DE CARGA! ATROPELE DE FRENTE!</span>
+        <span id="boss-hp-label">3/3</span>
+      </div>
+      <div class="w-full h-3 bg-rose-950 rounded-full overflow-hidden border border-rose-500/60">
+        <div id="boss-hp-fill" class="h-full bg-gradient-to-r from-rose-500 via-orange-400 to-yellow-300 transition-all duration-150" style="width:100%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POPUP DE FEEDBACK (ATROPELAMENTOS / COMBOS / FALAS DA TATA) -->
+  <div id="toast-layer" class="fixed inset-0 z-30 pointer-events-none overflow-hidden"></div>
+
+  <!-- FALA DA TATA NA ESTRADA -->
+  <div id="tata-speech" class="hidden fixed bottom-[132px] sm:bottom-[142px] left-1/2 -translate-x-1/2 z-25 max-w-md w-[90%] pointer-events-none">
+    <div class="hud-glass rounded-2xl px-4 py-2 flex items-center gap-2.5 border-2 border-pink-300">
+      <span id="speech-emoji" class="text-2xl shrink-0">👩‍🔧</span>
+      <div class="text-left">
+        <div id="speech-speaker" class="font-display text-xs font-bold text-pink-700 leading-none">Tata Caminhoneira</div>
+        <div id="speech-text" class="text-xs sm:text-sm font-extrabold text-slate-800 leading-snug mt-0.5">Bora botar pressão nesse asfalto!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VELOCÍMETRO + CONTROLES INFERIORES (CELULAR E DESKTOP) -->
+  <div id="controls-hud" class="hidden fixed bottom-2.5 left-2.5 right-2.5 z-30 flex items-end justify-between pointer-events-none">
+    <!-- MÃO ESQUERDA: DIREÇÃO (ESQUERDA / DIREITA) -->
+    <div class="flex items-center gap-2.5 pointer-events-auto">
+      <button id="btn-left" class="arcade-btn w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-b from-sky-400 to-blue-600 border-3 border-white text-white flex flex-col items-center justify-center">
+        <span class="text-2xl sm:text-3xl leading-none">◀</span>
+        <span class="text-[9px] font-black uppercase tracking-wider mt-0.5">ESQ [A]</span>
+      </button>
+      <button id="btn-right" class="arcade-btn w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-b from-sky-400 to-blue-600 border-3 border-white text-white flex flex-col items-center justify-center">
+        <span class="text-2xl sm:text-3xl leading-none">▶</span>
+        <span class="text-[9px] font-black uppercase tracking-wider mt-0.5">DIR [D]</span>
+      </button>
+    </div>
+
+    <!-- CENTRO INFERIOR: VELOCÍMETRO ESTILO PAINEL + BOTÃO RÁPIDO DE CÂMERA -->
+    <div class="hidden md:flex flex-col items-center gap-1.5 pointer-events-auto">
+      <div id="drift-pill" class="hidden bg-gradient-to-r from-orange-500 to-rose-600 text-white font-display font-bold text-xs px-3.5 py-1 rounded-full border-2 border-yellow-300 shadow-lg">
+        🔥 DRIFT CARREGANDO!
+      </div>
+      <div class="hud-dark rounded-2xl px-4 py-2 flex items-center gap-4 text-white">
+        <div class="text-center min-w-[74px]">
+          <div id="speed-value" class="font-display text-2xl font-bold text-amber-300 leading-none">72</div>
+          <div class="text-[9px] font-black text-slate-300 uppercase">KM/H</div>
+        </div>
+        <div class="h-8 w-[2px] bg-slate-600"></div>
+        <div class="w-28">
+          <div class="flex justify-between text-[9px] font-black text-amber-200 mb-0.5">
+            <span>⚡ TURBO CAFÉ</span>
+            <span id="turbo-pct">100%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-600">
+            <div id="turbo-bar" class="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+        <button id="btn-cycle-cam" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs px-3 py-1.5 rounded-xl border border-amber-200 active:scale-95 transition">
+          📷 Câmera [C]
+        </button>
+      </div>
+    </div>
+
+    <!-- VELOCÍMETRO COMPACTO PARA MOBILE -->
+    <div class="flex md:hidden flex-col items-center pointer-events-auto mb-1">
+      <div class="hud-dark rounded-2xl px-2.5 py-1 text-center text-white">
+        <div id="speed-value-mobile" class="font-display text-lg font-bold text-amber-300 leading-none">72 km/h</div>
+        <div class="w-20 h-1.5 bg-slate-700 rounded-full overflow-hidden mt-1">
+          <div id="turbo-bar-mobile" class="h-full bg-gradient-to-r from-amber-400 to-pink-500" style="width:100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MÃO DIREITA: DRIFT + BUZINA/TURBO + REDUZIR + ACELERAR -->
+    <div class="flex items-end gap-1.5 sm:gap-2 pointer-events-auto">
+      <button id="btn-drift" class="arcade-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-fuchsia-500 to-purple-700 border-3 border-white text-white flex flex-col items-center justify-center">
+        <span class="text-lg sm:text-xl leading-none">🔥</span>
+        <span class="text-[8px] font-black uppercase leading-none mt-0.5">DRIFT</span>
+      </button>
+
+      <button id="btn-horn" class="arcade-btn turbo-ready w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-b from-amber-300 to-orange-500 border-3 border-white text-slate-950 flex flex-col items-center justify-center">
+        <span class="text-xl sm:text-2xl leading-none">📯</span>
+        <span class="text-[8px] font-black uppercase leading-none mt-0.5">TURBO</span>
+      </button>
+
+      <button id="btn-brake" class="arcade-btn w-15 h-16 sm:w-18 sm:h-20 px-2.5 rounded-3xl bg-gradient-to-b from-rose-400 to-red-600 border-3 border-white text-white flex flex-col items-center justify-center">
+        <span class="text-xl sm:text-2xl leading-none">🛑</span>
+        <span class="text-[9px] font-black uppercase tracking-tight mt-0.5">REDUZIR</span>
+      </button>
+
+      <button id="btn-accel" class="arcade-btn w-16 h-20 sm:w-20 sm:h-24 px-2.5 rounded-3xl bg-gradient-to-b from-emerald-400 to-teal-600 border-3 border-white text-white flex flex-col items-center justify-center">
+        <span class="text-2xl sm:text-3xl leading-none">⚡</span>
+        <span class="text-[9px] font-black uppercase tracking-tight mt-0.5">ACELERAR</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- TELA INICIAL (MENU DIORAMA DA TATA CAMINHONEIRA) -->
+  <div id="start-screen" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+    <div class="hud-glass rounded-3xl max-w-lg w-full p-5 sm:p-6 text-center border-4 border-white shadow-2xl">
+      <div class="inline-flex items-center gap-2 bg-pink-100 text-pink-800 font-display font-bold text-xs px-3.5 py-1 rounded-full border border-pink-300 mb-2">
+        🚛 AVENTURA 3D DIORAMA • ATÉ 30 MINUTOS DE ESTRADA
+      </div>
+      <h1 class="font-display text-3xl sm:text-4xl font-bold text-slate-900 leading-tight">
+        Tata Caminhoneira
+      </h1>
+      <p class="font-display text-base sm:text-lg font-semibold text-teal-700 mb-3">
+        A Estrada Sem Fim contra os Ladrões de Carga!
+      </p>
+
+      <div class="bg-amber-50/90 border-2 border-amber-200 rounded-2xl p-3 text-left text-xs sm:text-sm font-bold text-slate-700 space-y-1.5 mb-4">
+        <p>👩‍🔧 <strong class="text-slate-900">Estilo GTA 1 & 2 em 3D:</strong> Tata cruza a rodovia neon por até <strong>30 minutos</strong> entre postos 24h, motéis, bares, personagens na calçada e obstáculos na pista!</p>
+        <p>🩸 <strong class="text-rose-700">Ladrões & Obstáculos:</strong> <strong>Atropele TODOS os ladrões de carga</strong> (com manchas estilo GTA retrô no asfalto!) e desvie de barreiras de obra, tambores e óleo!</p>
+        <p>🔥 <strong class="text-purple-700">Drifts & 3 Câmeras [C]:</strong> Segure <strong>DRIFT [Shift/🔥]</strong> nas curvas para queimar pneu e ganhar turbo! Alterne entre <strong>Cabine (espectador atrás da Tata)</strong>, <strong>Lateral</strong> e <strong>Aérea estilo GTA 1/2</strong>!</p>
+        <p>🎮 <strong class="text-teal-700">Controles:</strong> <strong>A/D</strong> dirigem • <strong>W</strong> acelera • <strong>S</strong> reduz • <strong>Shift/Z</strong> drift • <strong>Espaço/📯</strong> buzina e turbo!</p>
+      </div>
+
+      <!-- Escolha rápida de câmera inicial -->
+      <div class="mb-4">
+        <div class="text-[11px] font-black uppercase text-slate-500 mb-1.5">Escolha com qual visão começar:</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button data-start-cam="0" class="start-cam-btn bg-amber-500 text-white font-display font-bold text-xs py-2 rounded-xl border-2 border-amber-200 shadow">🪟 Cabine</button>
+          <button data-start-cam="1" class="start-cam-btn bg-slate-100 text-slate-700 font-display font-bold text-xs py-2 rounded-xl border-2 border-slate-200">🚛 Lateral</button>
+          <button data-start-cam="2" class="start-cam-btn bg-slate-100 text-slate-700 font-display font-bold text-xs py-2 rounded-xl border-2 border-slate-200">🦅 Aérea GTA</button>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="arcade-btn w-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white font-display font-bold text-xl py-3.5 rounded-2xl border-2 border-white">
+        🚚 LIGAR O CAMINHÃO E PARTIR!
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL DE PAUSA / FIM DE JOGO / VITÓRIA 30 MINUTOS -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="hud-glass rounded-3xl max-w-md w-full p-6 text-center border-4 border-white shadow-2xl">
+      <div id="modal-emoji" class="text-5xl mb-2">🏆</div>
+      <div id="modal-badge" class="inline-block bg-amber-100 text-amber-800 font-display font-bold text-xs px-3 py-1 rounded-full border border-amber-300 mb-2">PAUSA</div>
+      <h2 id="modal-title" class="font-display text-2xl sm:text-3xl font-bold text-slate-900 mb-2">Jogo Pausado</h2>
+      <p id="modal-desc" class="text-sm font-bold text-slate-700 mb-4 leading-relaxed"></p>
+
+      <div id="modal-stats" class="grid grid-cols-3 gap-2 bg-slate-100 rounded-2xl p-3 mb-4 text-center">
+        <div>
+          <div class="text-[10px] font-black text-slate-500 uppercase">Ladrões</div>
+          <div id="stat-thieves" class="font-display text-xl font-bold text-rose-600">0</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-black text-slate-500 uppercase">Distância</div>
+          <div id="stat-km" class="font-display text-xl font-bold text-emerald-700">0.0 km</div>
+        </div>
+        <div>
+          <div class="text-[10px] font-black text-slate-500 uppercase">Pontuação</div>
+          <div id="stat-score" class="font-display text-xl font-bold text-amber-600">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <button id="modal-primary-btn" class="arcade-btn w-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-display font-bold text-lg py-3 rounded-2xl border-2 border-white">
+          ▶️ Continuar
+        </button>
+        <button id="modal-secondary-btn" class="hidden w-full bg-slate-200 hover:bg-slate-300 text-slate-800 font-display font-bold text-sm py-2.5 rounded-2xl transition">
+          🔄 Reiniciar Jornada do Zero
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. MOTOR DE ÁUDIO PROCEDURAL (WEB AUDIO API - SEM ARQUIVOS EXTERNOS)
+    // =========================================================================
+    class TruckAudio {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this.engineFilter = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.startEngineHum();
+      }
+
+      startEngineHum() {
+        if (!this.ctx || this.engineOsc) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+
+          osc.type = 'sawtooth';
+          osc.frequency.value = 46;
+
+          filter.type = 'lowpass';
+          filter.frequency.value = 135;
+
+          gain.gain.value = 0.0001;
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+
+          this.engineOsc = osc;
+          this.engineFilter = filter;
+          this.engineGain = gain;
+        } catch (e) {
+          // Ignora caso áudio não esteja disponível
+        }
+      }
+
+      updateEngine(speedRatio, active) {
+        if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+        const now = this.ctx.currentTime;
+        const targetGain = (!active || this.muted) ? 0.0001 : (0.022 + speedRatio * 0.026);
+        const targetFreq = 38 + speedRatio * 68;
+        this.engineGain.gain.setTargetAtTime(targetGain, now, 0.08);
+        this.engineOsc.frequency.setTargetAtTime(targetFreq, now, 0.08);
+        this.engineFilter.frequency.setTargetAtTime(110 + speedRatio * 190, now, 0.08);
+      }
+
+      tone(freq, dur, type = 'triangle', vol = 0.14, endFreq = null) {
+        if (this.muted || !this.ctx) return;
+        try {
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+        } catch (e) {}
+      }
+
+      // Buzina dupla de caminhão "FÓÓÓ-FÓÓÓM!"
+      truckHorn() {
+        if (this.muted || !this.ctx) return;
+        [0, 0.16].forEach((delay, idx) => {
+          setTimeout(() => {
+            this.tone(195, idx === 1 ? 0.34 : 0.13, 'sawtooth', 0.11);
+            this.tone(246, idx === 1 ? 0.34 : 0.13, 'sawtooth', 0.09);
+            this.tone(311, idx === 1 ? 0.34 : 0.13, 'triangle', 0.07);
+          }, delay * 1000);
+        });
+      }
+
+      // Som cômico cartoon quando atropela ladrão de carga ("BOING + PLIM!")
+      smashThief(combo = 1) {
+        const boost = Math.min(350, combo * 28);
+        this.tone(140, 0.14, 'sawtooth', 0.17, 55);
+        this.tone(92, 0.16, 'square', 0.11, 38);
+        setTimeout(() => {
+          this.tone(420 + boost, 0.16, 'triangle', 0.14, 860 + boost);
+        }, 45);
+        setTimeout(() => {
+          this.tone(760 + boost, 0.15, 'sine', 0.11, 1180 + boost);
+        }, 110);
+      }
+
+      // Chiado de pneu no Drift!
+      driftScreech() {
+        if (this.muted || !this.ctx) return;
+        try {
+          const bufferSize = Math.floor(this.ctx.sampleRate * 0.12);
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1250 + Math.random() * 280;
+          filter.Q.value = 6;
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.055;
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start();
+        } catch (e) {}
+      }
+
+      // Som de turbo pós-drift
+      driftBoost() {
+        this.tone(320, 0.24, 'sawtooth', 0.12, 980);
+        setTimeout(() => this.tone(540, 0.22, 'triangle', 0.12, 1260), 65);
+      }
+
+      // Som de elogio/respeito ao buzinar para a galera da calçada
+      respectChime() {
+        this.tone(587.33, 0.1, 'triangle', 0.12);
+        setTimeout(() => this.tone(880, 0.16, 'sine', 0.13), 85);
+      }
+
+      // Som de batida em carro civil / obstáculo
+      bump() {
+        this.tone(130, 0.22, 'sawtooth', 0.16, 48);
+        this.tone(95, 0.18, 'square', 0.10, 40);
+      }
+
+      // Som de coletar Diesel / Café / Chave inglesa
+      pickup() {
+        this.tone(523.25, 0.11, 'triangle', 0.13);
+        setTimeout(() => this.tone(659.25, 0.11, 'triangle', 0.13), 70);
+        setTimeout(() => this.tone(880, 0.18, 'sine', 0.14), 140);
+      }
+
+      // Som de freio a ar ao reduzir
+      airBrake() {
+        if (this.muted || !this.ctx) return;
+        try {
+          const bufferSize = this.ctx.sampleRate * 0.14;
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 1800;
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.05;
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start();
+        } catch (e) {}
+      }
+
+      fanfare() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, i) => setTimeout(() => this.tone(n, 0.25, 'triangle', 0.15), i * 110));
+      }
+    }
+
+    const audio = new TruckAudio();
+
+    // =========================================================================
+    // 2. CONFIGURAÇÃO DA CENA 3D DIORAMA (MESMA ESTÉTICA FOSCA DO JOGO DO HENRIQUE)
+    // =========================================================================
+    const canvasWrap = document.getElementById('game-canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x9bd7ff);
+    scene.fog = new THREE.Fog(0x9bd7ff, 75, 225);
+
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 320);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    canvasWrap.appendChild(renderer.domElement);
+
+    // Iluminação quente estilo Zelda: Link's Awakening
+    const hemiLight = new THREE.HemisphereLight(0xfff7e6, 0x8ea37e, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.05);
+    sunLight.position.set(28, 46, 22);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 160;
+    const d = 42;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0008;
+    scene.add(sunLight);
+
+    // Luz de contorno sutil para destacar as curvas arredondadas dos bonecos e do caminhão
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.35);
+    rimLight.position.set(-22, 18, -28);
+    scene.add(rimLight);
+
+    // Helper de material fosco/acetinado (sem brilho plástico)
+    function matteMat(color, roughness = 0.72, metalness = 0.05) {
+      return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    }
+
+    // Helper para texturas procedurais em canvas
+    function makeCanvasTexture(drawFn, repeatX = 1, repeatY = 1, size = 256) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    // =========================================================================
+    // 3. TEXTURAS PROCEDURAIS DA RODOVIA E DO BAÚ "TATA EXPRESS"
+    // =========================================================================
+    const roadTex = makeCanvasTexture((ctx, s) => {
+      // Asfalto fosco detalhado com grãozinho
+      ctx.fillStyle = '#38414f';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 450; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.08)';
+        ctx.fillRect(Math.random() * s, Math.random() * s, 3, 3);
+      }
+      // Acostamentos / bordas brancas
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(10, 0, 8, s);
+      ctx.fillRect(s - 18, 0, 8, s);
+
+      // Faixa central dupla amarela (4 faixas no total!)
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(s * 0.485, 0, 5, s);
+      ctx.fillRect(s * 0.515 - 5, 0, 5, s);
+
+      // Tracejados brancos separando as 2 faixas de cada lado
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+      ctx.fillRect(s * 0.255, s * 0.14, 5, s * 0.48);
+      ctx.fillRect(s * 0.745 - 5, s * 0.14, 5, s * 0.48);
+    }, 1, 28, 256);
+
+    const groundTex = makeCanvasTexture((ctx, s) => {
+      ctx.fillStyle = '#d4a36a';
+      ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 260; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(100,60,20,0.07)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * s, Math.random() * s, 3 + Math.random() * 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }, 16, 40, 256);
+
+    const trailerSideTex = makeCanvasTexture((ctx, s) => {
+      // Fundo creme acetinado com faixa coral e azul turquesa
+      ctx.fillStyle = '#fff9ee';
+      ctx.fillRect(0, 0, s, s);
+
+      ctx.fillStyle = '#0ea5a4';
+      ctx.fillRect(0, s * 0.72, s, s * 0.16);
+      ctx.fillStyle = '#f43f5e';
+      ctx.fillRect(0, s * 0.64, s, s * 0.08);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(0, s * 0.10, s, s * 0.05);
+
+      // Moldura arredondada
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(8, 8, s - 16, s - 16);
+
+      // Letreiro "TATA EXPRESS"
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 58px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TATA', s / 2, s * 0.40);
+      ctx.fillStyle = '#e11d48';
+      ctx.font = '800 38px Fredoka, sans-serif';
+      ctx.fillText('EXPRESS 🚛', s / 2, s * 0.56);
+    }, 1, 1, 512);
+
+    const dashboardTex = makeCanvasTexture((ctx, s) => {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, s, s);
+      // Mostradores fofinhos no painel da cabine
+      [74, 182].forEach((cx, i) => {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(cx, 128, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = i === 0 ? '#38bdf8' : '#f59e0b';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        // Ponteiro
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(cx, 128);
+        ctx.lineTo(cx + (i === 0 ? 26 : -18), 96);
+        ctx.stroke();
+      });
+      // Luzinhas LED no centro
+      ['#22c55e', '#facc15', '#38bdf8'].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(114 + i * 14, 185, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }, 1, 1, 256);
+
+    // =========================================================================
+    // 4. CONSTRUTOR DE PERSONAGENS ESCULPIDOS (ESTILO ZELDA / HENRIQUE)
+    // =========================================================================
+    function createCuteCharacter({
+      skin = 0xd99b6c,
+      hair = 0x261812,
+      topColor = 0xe11d48,
+      bottomColor = 0x1e3a5f,
+      capColor = null,
+      banditMask = false,
+      stripedShirt = false,
+      scale = 1.0
+    } = {}) {
+      const group = new THREE.Group();
+
+      // Tronco esculpido arredondado (LatheGeometry suave)
+      const torsoPts = [
+        new THREE.Vector2(0.01, 0.0),
+        new THREE.Vector2(0.28, 0.03),
+        new THREE.Vector2(0.32, 0.22),
+        new THREE.Vector2(0.29, 0.50),
+        new THREE.Vector2(0.22, 0.66),
+        new THREE.Vector2(0.11, 0.72),
+        new THREE.Vector2(0.01, 0.74)
+      ];
+      let torsoMat = matteMat(topColor, 0.72);
+      if (stripedShirt) {
+        const stripeTex = makeCanvasTexture((ctx, s) => {
+          for (let i = 0; i < 8; i++) {
+            ctx.fillStyle = i % 2 === 0 ? '#111827' : '#f8fafc';
+            ctx.fillRect(0, (i * s) / 8, s, s / 8);
+          }
+        }, 1, 1, 128);
+        torsoMat = new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.75 });
+      }
+      const torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 18), torsoMat);
+      torso.position.y = 0.45;
+      torso.castShadow = true;
+      group.add(torso);
+
+      // Cabeça fofinha ovoide
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.38, 0);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), matteMat(skin, 0.68));
+      head.scale.set(1.02, 0.96, 0.98);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      // Orelhinhas arredondadas
+      [-0.33, 0.33].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), matteMat(skin, 0.7));
+        ear.position.set(ex, -0.02, 0.0);
+        headGroup.add(ear);
+      });
+
+      // Bochechas rosadinhas
+      [-0.17, 0.17].forEach((bx) => {
+        const blush = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), matteMat(0xf48fb1, 0.85));
+        blush.scale.set(1.2, 0.7, 0.4);
+        blush.position.set(bx, -0.07, 0.29);
+        headGroup.add(blush);
+      });
+
+      // Olhinhos brilhantes estilo Link's Awakening
+      [-0.115, 0.115].forEach((ox) => {
+        const eye = new THREE.Mesh(
+          new THREE.SphereGeometry(0.055, 12, 10),
+          new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.12, clearcoat: 1.0 })
+        );
+        eye.scale.set(0.85, 1.25, 0.55);
+        eye.position.set(ox, 0.02, 0.305);
+        const catchLight = new THREE.Mesh(
+          new THREE.SphereGeometry(0.018, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        catchLight.position.set(ox + 0.018, 0.05, 0.335);
+        headGroup.add(eye, catchLight);
+      });
+
+      // Máscara de ladrão de carga (se for bandido!)
+      if (banditMask) {
+        const mask = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.352, 0.352, 0.15, 20, 1, true),
+          matteMat(0x111827, 0.75)
+        );
+        mask.position.y = 0.03;
+        headGroup.add(mask);
+      }
+
+      // Cabelo esculpido + Boné da Tata (se houver)
+      const hairCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.365, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        matteMat(hair, 0.75)
+      );
+      hairCap.position.y = 0.03;
+      headGroup.add(hairCap);
+
+      if (capColor !== null) {
+        // Boné estilizado de caminhoneira + rabo de cavalo fofo da Tata!
+        const capDome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.375, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          matteMat(capColor, 0.65)
+        );
+        capDome.position.y = 0.06;
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.045, 16), matteMat(capColor, 0.65));
+        brim.scale.set(1.05, 1, 1.25);
+        brim.position.set(0, 0.10, 0.25);
+        brim.rotation.x = 0.14;
+        const ponytail = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 12), matteMat(hair, 0.75));
+        ponytail.scale.set(0.95, 1.35, 1.0);
+        ponytail.position.set(0, -0.08, -0.36);
+        headGroup.add(capDome, brim, ponytail);
+      }
+
+      group.add(headGroup);
+
+      // Bracinhos e perninhas em cápsula fofa
+      const armGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.44, 12);
+      const handGeo = new THREE.SphereGeometry(0.085, 10, 10);
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.34, 1.02, 0);
+      const lArmM = new THREE.Mesh(armGeo, matteMat(topColor, 0.72));
+      lArmM.position.y = -0.18;
+      const lHand = new THREE.Mesh(handGeo, matteMat(skin, 0.7));
+      lHand.position.y = -0.42;
+      leftArm.add(lArmM, lHand);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.34, 1.02, 0);
+      const rArmM = new THREE.Mesh(armGeo, matteMat(topColor, 0.72));
+      rArmM.position.y = -0.18;
+      const rHand = new THREE.Mesh(handGeo, matteMat(skin, 0.7));
+      rHand.position.y = -0.42;
+      rightArm.add(rArmM, rHand);
+
+      const legGeo = new THREE.CylinderGeometry(0.10, 0.085, 0.44, 12);
+      const leftLeg = new THREE.Group();
+      leftLeg.position.set(-0.14, 0.46, 0);
+      const lLegM = new THREE.Mesh(legGeo, matteMat(bottomColor, 0.78));
+      lLegM.position.y = -0.22;
+      leftLeg.add(lLegM);
+
+      const rightLeg = new THREE.Group();
+      rightLeg.position.set(0.14, 0.46, 0);
+      const rLegM = new THREE.Mesh(legGeo, matteMat(bottomColor, 0.78));
+      rLegM.position.y = -0.22;
+      rightLeg.add(rLegM);
+
+      group.add(leftArm, rightArm, leftLeg, rightLeg);
+      group.scale.setScalar(scale);
+      group.userData = { headGroup, leftArm, rightArm, leftLeg, rightLeg };
+      return group;
+    }
+
+    // =========================================================================
+    // 5. CAMINHÃOZÃO DIORAMA DA TATA ("TATA EXPRESS") + CABINE 3D INTERNA!
+    // =========================================================================
+    function createTataTruck() {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group(); // Grupo que balança na suspensão
+      root.add(bodyGroup);
+
+      const tealMat = matteMat(0x0ea5a4, 0.46, 0.12);
+      const creamMat = matteMat(0xfff7e6, 0.56, 0.05);
+      const coralMat = matteMat(0xf43f5e, 0.50, 0.10);
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.24, metalness: 0.72 });
+      const darkMat = matteMat(0x1e293b, 0.80);
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.08,
+        metalness: 0.1
+      });
+
+      // Chassi reforçado
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.42, 7.8), darkMat);
+      chassis.position.set(0, 0.78, 0.4);
+      chassis.castShadow = true;
+      bodyGroup.add(chassis);
+
+      // --- BAÚ DE CARGA ARREDONDADO ("TATA EXPRESS") ---
+      const trailerMatSide = new THREE.MeshStandardMaterial({ map: trailerSideTex, roughness: 0.62 });
+      const trailerMats = [
+        trailerMatSide, // +X (lado direito - visível na visão lateral!)
+        trailerMatSide, // -X (lado esquerdo)
+        creamMat,       // +Y (teto)
+        darkMat,        // -Y (fundo)
+        creamMat,       // +Z (traseira)
+        creamMat        // -Z (frente)
+      ];
+      const trailer = new THREE.Mesh(new THREE.BoxGeometry(2.75, 2.75, 4.9), trailerMats);
+      trailer.position.set(0, 2.42, 2.1);
+      trailer.castShadow = true;
+      trailer.receiveShadow = true;
+      bodyGroup.add(trailer);
+
+      // Detalhe arredondado no topo do baú + lanternas traseiras
+      const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(1.36, 1.38, 4.86, 16, 1, false, 0, Math.PI), creamMat);
+      roofCap.rotation.z = Math.PI / 2;
+      roofCap.rotation.y = Math.PI / 2;
+      roofCap.scale.set(1, 0.24, 1);
+      roofCap.position.set(0, 3.79, 2.1);
+      bodyGroup.add(roofCap);
+
+      [-0.95, 0.95].forEach((lx) => {
+        const tail = new THREE.Mesh(
+          new THREE.BoxGeometry(0.45, 0.22, 0.12),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        tail.position.set(lx, 1.15, 4.56);
+        bodyGroup.add(tail);
+      });
+
+      // --- CABINE DO MOTORISTA (MODO EXTERNO + INTERIOR REAL PARA VISÃO CABINE DE ESPECTADOR!) ---
+      // Base inferior da cabine (ampliada para trás para caber a câmera espectador atrás da Tata!)
+      const cabLower = new THREE.Mesh(new THREE.BoxGeometry(2.58, 1.15, 2.38), tealMat);
+      cabLower.position.set(0, 1.56, -1.48);
+      cabLower.castShadow = true;
+      bodyGroup.add(cabLower);
+
+      // Faixa decorativa coral na porta
+      const cabStripe = new THREE.Mesh(new THREE.BoxGeometry(2.62, 0.22, 2.34), coralMat);
+      cabStripe.position.set(0, 1.62, -1.48);
+      bodyGroup.add(cabStripe);
+
+      // Teto da cabine arredondado (mais alto para enquadramento limpo atrás da Tata)
+      const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.26, 2.34), creamMat);
+      cabRoof.position.set(0, 3.48, -1.46);
+      cabRoof.castShadow = true;
+      bodyGroup.add(cabRoof);
+
+      // Parede traseira da cabine posicionada bem atrás da câmera espectador
+      const cabBack = new THREE.Mesh(new THREE.BoxGeometry(2.54, 1.42, 0.16), tealMat);
+      cabBack.position.set(0, 2.78, -0.34);
+      bodyGroup.add(cabBack);
+
+      // Encosto fofinho do banco da motorista (aparece na visão de espectador!)
+      const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.16), matteMat(0x334155, 0.85));
+      seatBack.position.set(-0.54, 2.15, -1.08);
+      bodyGroup.add(seatBack);
+
+      // Colunas A-pillars dianteiras (enquadram perfeitamente o para-brisa na visão da cabine!)
+      const pillars = [];
+      [
+        [-1.22, -2.56], [1.22, -2.56],
+        [-1.22, -0.44], [1.22, -0.44]
+      ].forEach(([px, pz]) => {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.42, 10), tealMat);
+        pil.position.set(px, 2.78, pz);
+        bodyGroup.add(pil);
+        pillars.push(pil);
+      });
+
+      // Para-brisa panorâmico transparente + luzes no teto
+      const windshield = new THREE.Mesh(new THREE.PlaneGeometry(2.34, 1.28), glassMat);
+      windshield.position.set(0, 2.78, -2.58);
+      windshield.rotation.y = Math.PI;
+      bodyGroup.add(windshield);
+
+      [-0.75, 0, 0.75].forEach((tx) => {
+        const roofLamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        roofLamp.position.set(tx, 3.63, -2.52);
+        bodyGroup.add(roofLamp);
+      });
+
+      // --- CAPÔ ARREDONDADO, GRADE CROMADA E PARA-CHOQUE "MATA-LADRÃO" ---
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.96, 1.65), tealMat);
+      hood.position.set(0, 1.50, -3.40);
+      hood.castShadow = true;
+      bodyGroup.add(hood);
+
+      const hoodTop = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.08, 1.62, 16, 1, false, 0, Math.PI), creamMat);
+      hoodTop.rotation.z = Math.PI / 2;
+      hoodTop.rotation.y = Math.PI / 2;
+      hoodTop.scale.set(1, 0.24, 1);
+      hoodTop.position.set(0, 1.97, -3.40);
+      bodyGroup.add(hoodTop);
+
+      // Grade frontal cromada
+      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.80, 0.14), chromeMat);
+      grille.position.set(0, 1.48, -4.24);
+      bodyGroup.add(grille);
+
+      // Para-choque dianteiro reforçado para atropelar ladrões de carga!
+      const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.42, 0.42), chromeMat);
+      bumper.position.set(0, 0.92, -4.40);
+      bumper.castShadow = true;
+      bodyGroup.add(bumper);
+
+      // Quebra-mato arredondado cromado na frente
+      const bullBar = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.06, 10, 18, Math.PI), chromeMat);
+      bullBar.position.set(0, 1.15, -4.55);
+      bullBar.scale.set(1.5, 0.85, 1);
+      bodyGroup.add(bullBar);
+
+      // Faróis redondos fofinhos + cones de luz para a noite!
+      const headlightSpots = [];
+      [-0.95, 0.95].forEach((hx) => {
+        const lamp = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.20, 0.20, 0.14, 14),
+          new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        lamp.rotation.x = Math.PI / 2;
+        lamp.position.set(hx, 1.38, -4.25);
+        bodyGroup.add(lamp);
+
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(2.2, 16, 14, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0xfef08a,
+            transparent: true,
+            opacity: 0.0,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          })
+        );
+        cone.rotation.x = Math.PI / 2;
+        cone.position.set(hx, 1.05, -12.2);
+        bodyGroup.add(cone);
+        headlightSpots.push(cone);
+      });
+
+      // Retrovisores externos esquerda e direita (aparecem lindamente na visão da cabine!)
+      [-1.48, 1.48].forEach((mx) => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.06), chromeMat);
+        arm.position.set(mx * 0.92, 2.55, -2.42);
+        const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.22), chromeMat);
+        mirror.position.set(mx, 2.55, -2.42);
+        const mirrorFace = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.48), matteMat(0x7dd3fc, 0.12, 0.6));
+        mirrorFace.position.set(mx, 2.55, -2.30);
+        bodyGroup.add(arm, mirror, mirrorFace);
+      });
+
+      // Escapamentos cromados verticais atrás da cabine
+      const exhaustTips = [];
+      [-1.36, 1.36].forEach((ex) => {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.65, 10), chromeMat);
+        pipe.position.set(ex, 2.55, -0.46);
+        bodyGroup.add(pipe);
+        exhaustTips.push(new THREE.Vector3(ex, 3.92, -0.46));
+      });
+
+      // =====================================================================
+      // INTERIOR REALISTA E FOFINHO DA CABINE (PAINEL + VOLANTE + PINGENTE!)
+      // =====================================================================
+      const dashMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.38, 0.52, 0.62),
+        matteMat(0x273449, 0.72)
+      );
+      dashMesh.position.set(0, 2.02, -2.28);
+      bodyGroup.add(dashMesh);
+
+      const dashGauge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.76, 0.32),
+        new THREE.MeshBasicMaterial({ map: dashboardTex })
+      );
+      dashGauge.position.set(-0.56, 2.16, -1.96);
+      dashGauge.rotation.x = -0.35;
+      bodyGroup.add(dashGauge);
+
+      // Volante 3D giratório (lado esquerdo do motorista no Brasil!)
+      const steeringGroup = new THREE.Group();
+      steeringGroup.position.set(-0.56, 2.18, -1.86);
+      steeringGroup.rotation.x = -0.48;
+      const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.042, 10, 22), matteMat(0x0f172a, 0.55));
+      const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 12), coralMat);
+      wheelHub.rotation.x = Math.PI / 2;
+      const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.045, 0.03), chromeMat);
+      const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.03), chromeMat);
+      spoke2.position.y = -0.13;
+      steeringGroup.add(wheelRim, wheelHub, spoke1, spoke2);
+      bodyGroup.add(steeringGroup);
+
+      // Pingente fofinho de coração pendurado no espelho retrovisor central!
+      const charmPivot = new THREE.Group();
+      charmPivot.position.set(0, 3.30, -2.35);
+      const stringM = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.24, 6), matteMat(0xfef08a));
+      stringM.position.y = -0.12;
+      const charmBall = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 1), coralMat);
+      charmBall.position.y = -0.26;
+      charmPivot.add(stringM, charmBall);
+      bodyGroup.add(charmPivot);
+
+      // Bonequinha da TATA sentada no banco da motorista (SEMPRE VISÍVEL inclusive na visão da cabine de espectador!)
+      const tataChar = createCuteCharacter({
+        skin: 0xd49468,
+        hair: 0x241610,
+        topColor: 0xf43f5e,
+        bottomColor: 0x1e3a8a,
+        capColor: 0xf59e0b,
+        scale: 0.76
+      });
+      tataChar.position.set(-0.56, 1.50, -1.36);
+      tataChar.rotation.y = Math.PI; // Olhando para a pista (-Z)
+      if (tataChar.userData.leftArm) {
+        tataChar.userData.leftArm.rotation.x = -1.22;
+        tataChar.userData.rightArm.rotation.x = -1.22;
+      }
+      bodyGroup.add(tataChar);
+
+      // --- 6 RODAS ARREDONDADAS COM CALOTA CROMADA ---
+      const wheels = [];
+      const tireMat = matteMat(0x18181b, 0.88);
+      const wheelCoords = [
+        [-1.38, 0.62, -3.10], [1.38, 0.62, -3.10], // Eixo dianteiro
+        [-1.42, 0.62,  1.25], [1.42, 0.62,  1.25], // Eixo traseiro 1
+        [-1.42, 0.62,  3.20], [1.42, 0.62,  3.20]  // Eixo traseiro 2
+      ];
+      wheelCoords.forEach(([wx, wy, wz], idx) => {
+        const wg = new THREE.Group();
+        wg.position.set(wx, wy, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.44, 18), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        tire.castShadow = true;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.47, 14), chromeMat);
+        rim.rotation.z = Math.PI / 2;
+        const lug = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.14, 0.42), coralMat);
+        wg.add(tire, rim, lug);
+        root.add(wg);
+        wheels.push({ group: wg, isFront: idx < 2 });
+      });
+
+      root.userData = {
+        bodyGroup,
+        steeringGroup,
+        charmPivot,
+        tataChar,
+        wheels,
+        headlightSpots,
+        exhaustTips
+      };
+      return root;
+    }
+
+    // =========================================================================
+    // 6. RODOVIA INFINITA, BIOMAS DINÂMICOS E OBJETOS DO CENÁRIO
+    // =========================================================================
+    const ROAD_WIDTH = 16.0;
+    const LANE_XS = [-5.4, -1.8, 1.8, 5.4]; // 4 faixas bem largas e confortáveis!
+
+    const groundMat = new THREE.MeshStandardMaterial({ map: groundTex, color: 0xd9a86c, roughness: 0.92 });
+    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(340, 360), groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.set(0, -0.05, -80);
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    const roadMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROAD_WIDTH, 360),
+      new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.84 })
+    );
+    roadMesh.rotation.x = -Math.PI / 2;
+    roadMesh.position.set(0, 0.01, -80);
+    roadMesh.receiveShadow = true;
+    scene.add(roadMesh);
+
+    // Guard-rails baixinhos fofinhos dos dois lados da rodovia
+    const railMat = matteMat(0xe2e8f0, 0.55, 0.25);
+    [-ROAD_WIDTH / 2 - 0.65, ROAD_WIDTH / 2 + 0.65].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.55, 360), railMat);
+      rail.position.set(rx, 0.48, -80);
+      scene.add(rail);
+    });
+
+    // Calçadas urbanas estilo GTA 1 & 2 ao longo dos dois lados da estrada!
+    const sidewalkTex = makeCanvasTexture((ctx, s) => {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 4;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, (i * s) / 4);
+        ctx.lineTo(s, (i * s) / 4);
+        ctx.stroke();
+      }
+      // Meio-fio zebrado amarelo e preto retrô GTA!
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#1e293b';
+        ctx.fillRect(0, (i * s) / 4, 16, s / 4);
+        ctx.fillRect(s - 16, (i * s) / 4, 16, s / 4);
+      }
+    }, 1, 44, 128);
+
+    [-ROAD_WIDTH / 2 - 2.35, ROAD_WIDTH / 2 + 2.35].forEach((sx) => {
+      const sw = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.26, 360),
+        new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.85 })
+      );
+      sw.position.set(sx, 0.12, -80);
+      sw.receiveShadow = true;
+      scene.add(sw);
+    });
+
+    // Mar / Água turquesa (fica visível no bioma Litoral!)
+    const oceanMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 360),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35, metalness: 0.1 })
+    );
+    oceanMesh.rotation.x = -Math.PI / 2;
+    oceanMesh.position.set(92, -0.02, -80);
+    oceanMesh.visible = false;
+    scene.add(oceanMesh);
+
+    // Biomas dinâmicos que alternam ao longo dos 30 minutos de estrada
+    const BIOMES = [
+      {
+        name: 'Sertão Neon',
+        icon: '🌵',
+        sky: new THREE.Color(0x9bd7ff),
+        ground: new THREE.Color(0xd9a86c),
+        sunInt: 1.05,
+        hemiInt: 0.85,
+        ocean: false,
+        night: false
+      },
+      {
+        name: 'Serra Verde',
+        icon: '⛰️',
+        sky: new THREE.Color(0x88c9f9),
+        ground: new THREE.Color(0x6ea858),
+        sunInt: 1.0,
+        hemiInt: 0.88,
+        ocean: false,
+        night: false
+      },
+      {
+        name: 'Litoral Pôr do Sol',
+        icon: '🌅',
+        sky: new THREE.Color(0xfba875),
+        ground: new THREE.Color(0xe6c387),
+        sunInt: 0.95,
+        hemiInt: 0.78,
+        ocean: true,
+        night: false
+      },
+      {
+        name: 'Cidade Noturna GTA',
+        icon: '🌃',
+        sky: new THREE.Color(0x161b33),
+        ground: new THREE.Color(0x283247),
+        sunInt: 0.42,
+        hemiInt: 0.50,
+        ocean: false,
+        night: true
+      }
+    ];
+
+    // Pool de enfeites nas margens da estrada (prédios neon estilo GTA 1/2, personagens na calçada, postes e árvores!)
+    const sceneryPool = [];
+    const sidewalkNPCs = [];
+
+    function makeNeonSignTex(text, bg, fg) {
+      return makeCanvasTexture((ctx, s) => {
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, s, s);
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, s - 20, s - 20);
+        ctx.fillStyle = fg;
+        ctx.font = '900 42px Fredoka, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, s / 2, s / 2);
+      }, 1, 1, 256);
+    }
+
+    const neonSignTextures = [
+      makeNeonSignTex('MOTEL 24H', '#2e1065', '#f472b6'),
+      makeNeonSignTex('BAR NEON', '#172554', '#38bdf8'),
+      makeNeonSignTex('POSTO TATA', '#451a03', '#facc15'),
+      makeNeonSignTex('DRIVE-IN', '#3b0764', '#fb7185')
+    ];
+
+    // Personagens de beira de estrada / vida noturna estilizadas estilo GTA 1 & 2 (acenando na calçada!)
+    function createRoadsideNPC(side) {
+      const outfits = [
+        { top: 0xec4899, bot: 0x831843, hair: 0xfacc15, skin: 0xe6b898 },
+        { top: 0xe11d48, bot: 0x111827, hair: 0x261812, skin: 0xc98a5f },
+        { top: 0xa855f7, bot: 0x4c1d95, hair: 0x7c2d12, skin: 0xf1c7a8 },
+        { top: 0x06b6d4, bot: 0x0f172a, hair: 0x1e1b4b, skin: 0xd49468 }
+      ];
+      const o = outfits[Math.floor(Math.random() * outfits.length)];
+      const npc = createCuteCharacter({
+        skin: o.skin,
+        hair: o.hair,
+        topColor: o.top,
+        bottomColor: o.bot,
+        scale: 1.04
+      });
+      // Cabelinho comprido estilizado + bolsinha fofa + brilho neon nos pés
+      const longHair = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), matteMat(o.hair, 0.72));
+      longHair.scale.set(1.15, 1.45, 0.85);
+      longHair.position.set(0, 1.24, -0.22);
+      const purse = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.12), matteMat(0xfacc15, 0.5));
+      purse.position.set(0.38, 0.62, 0.08);
+      const neonRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.45, 0.62, 16),
+        new THREE.MeshBasicMaterial({ color: o.top, side: THREE.DoubleSide })
+      );
+      neonRing.rotation.x = -Math.PI / 2;
+      neonRing.position.y = 0.04;
+      npc.add(longHair, purse, neonRing);
+      // Olha para a rodovia acenando para o caminhão da Tata!
+      npc.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      return npc;
+    }
+
+    function createSceneryItem(kind, side = -1) {
+      const g = new THREE.Group();
+      if (kind === 'tree') {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 2.4, 10), matteMat(0x7c4a2d, 0.9));
+        trunk.position.y = 1.2;
+        const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.75, 14, 12), matteMat(0x22c55e, 0.82));
+        c1.position.y = 3.2;
+        const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), matteMat(0x4ade80, 0.82));
+        c2.position.set(0.75, 2.5, 0.4);
+        g.add(trunk, c1, c2);
+      } else if (kind === 'cactus') {
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 3.2, 12), matteMat(0x2e8b57, 0.82));
+        body.position.y = 1.6;
+        const topCap = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), matteMat(0x2e8b57, 0.82));
+        topCap.position.y = 3.2;
+        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.35, 10), matteMat(0x2e8b57, 0.82));
+        armL.position.set(-0.62, 2.0, 0);
+        armL.rotation.z = 0.5;
+        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.15, 10), matteMat(0x2e8b57, 0.82));
+        armR.position.set(0.58, 1.7, 0);
+        armR.rotation.z = -0.5;
+        g.add(body, topCap, armL, armR);
+      } else if (kind === 'gta_block') {
+        // Quarteirão / Prédio retrô estilo GTA 1 & 2 (com telhado detalhado para a Visão Aérea GTA + Letreiro Neon!)
+        const colors = [0x475569, 0x3b3355, 0x574b3d, 0x2c4257, 0x5c374c];
+        const idx = Math.floor(Math.random() * colors.length);
+        const w = 7.4, h = 5.4 + Math.random() * 4.5, dep = 8.4;
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, dep), matteMat(colors[idx], 0.82));
+        wall.position.y = h / 2;
+        wall.castShadow = true;
+        // Borda do terraço + caixa d'água / ar-condicionado no teto (visual clássico GTA 1/2!)
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.45, dep + 0.35), matteMat(0x1e293b, 0.78));
+        parapet.position.y = h + 0.22;
+        const acUnit = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 1.6), matteMat(0x94a3b8, 0.6));
+        acUnit.position.set(-1.3, h + 0.65, -1.2);
+        const skylight = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.35, 2.4), matteMat(0x38bdf8, 0.3));
+        skylight.position.set(1.4, h + 0.42, 1.4);
+
+        // Letreiro neon voltado para a pista!
+        const signTex = neonSignTextures[Math.floor(Math.random() * neonSignTextures.length)];
+        const sign = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.6, 1.55),
+          new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+        );
+        sign.position.set(side < 0 ? w / 2 + 0.14 : -w / 2 - 0.14, Math.min(h - 1.1, 4.2), 0);
+        sign.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+
+        // Janelinhas acesas voltadas para a rua
+        for (let wy = 1.6; wy < h - 1.5; wy += 1.9) {
+          [-2.0, 2.0].forEach((wz) => {
+            const win = new THREE.Mesh(
+              new THREE.PlaneGeometry(1.35, 0.95),
+              new THREE.MeshBasicMaterial({ color: Math.random() < 0.65 ? 0xfef08a : 0xf472b6, side: THREE.DoubleSide })
+            );
+            win.position.set(side < 0 ? w / 2 + 0.05 : -w / 2 - 0.05, wy, wz);
+            win.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+            g.add(win);
+          });
+        }
+        g.add(wall, parapet, acUnit, skylight, sign);
+      } else {
+        // Poste de rodovia fofinho com lâmpada neon
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.4, 8), matteMat(0x64748b, 0.6));
+        pole.position.y = 3.2;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.12), matteMat(0x64748b, 0.6));
+        arm.position.set(0.7, 6.2, 0);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        bulb.position.set(1.4, 6.05, 0);
+        g.add(pole, arm, bulb);
+      }
+      return g;
+    }
+
+    function initScenery() {
+      const kinds = ['gta_block', 'pole', 'tree', 'gta_block', 'pole', 'cactus'];
+      for (let i = 0; i < 64; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const kind = kinds[i % kinds.length];
+        const mesh = createSceneryItem(kind, side);
+        const distX = kind === 'pole'
+          ? (ROAD_WIDTH / 2 + 1.35)
+          : (kind === 'gta_block' ? (ROAD_WIDTH / 2 + 8.6 + (i % 3) * 1.4) : (ROAD_WIDTH / 2 + 5.6 + Math.random() * 14));
+        mesh.position.set(side * distX, 0, -210 + i * 3.8);
+        if (kind === 'pole' && side > 0) mesh.rotation.y = Math.PI;
+        scene.add(mesh);
+        sceneryPool.push({ mesh, kind, side });
+      }
+
+      // 14 personagens estilizadas na calçada (perto dos pontos neon estilo GTA 1 & 2!)
+      for (let i = 0; i < 14; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const npc = createRoadsideNPC(side);
+        npc.position.set(side * (ROAD_WIDTH / 2 + 2.3), 0.25, -200 + i * 17);
+        scene.add(npc);
+        sidewalkNPCs.push({
+          mesh: npc,
+          side,
+          phase: Math.random() * Math.PI * 2,
+          cheeredCd: 0
+        });
+      }
+    }
+    initScenery();
+
+    // =========================================================================
+    // 7. FÁBRICAS DE LADRÕES DE CARGA, CARROS CIVIS, VAN CHEFÃO E COLETÁVEIS
+    // =========================================================================
+
+    // Ladrão de Carga a pé (segurando caixa de mercadoria roubada!)
+    function createFootThief() {
+      const g = new THREE.Group();
+      const char = createCuteCharacter({
+        skin: 0xe6b898,
+        hair: 0x111827,
+        topColor: 0x111827,
+        bottomColor: 0x1f2937,
+        banditMask: true,
+        stripedShirt: true,
+        scale: 1.05
+      });
+      // Caixa de carga roubada na mão do ladrão!
+      const lootBox = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 0.68), matteMat(0xd97706, 0.78));
+      lootBox.position.set(0, 1.02, 0.48);
+      lootBox.castShadow = true;
+      const tape = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.12, 0.70), matteMat(0xfef08a, 0.6));
+      tape.position.copy(lootBox.position);
+
+      // Alvo vermelho brilhante no chão sob o ladrão (deixa claro: "ATROPELE!")
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.78, 1.06, 20),
+        new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.05;
+
+      g.add(char, lootBox, tape, ring);
+      g.userData = { char, ring };
+      return g;
+    }
+
+    // Ladrão de Carga em Motoquinha (mais rápido e ziguezagueando!)
+    function createMotoThief() {
+      const g = new THREE.Group();
+      const bike = new THREE.Group();
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.45, 1.75), matteMat(0xdc2626, 0.45));
+      frame.position.set(0, 0.56, 0);
+      frame.castShadow = true;
+      [-0.68, 0.68].forEach((wz) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14), matteMat(0x18181b, 0.85));
+        w.rotation.z = Math.PI / 2;
+        w.position.set(0, 0.34, wz);
+        bike.add(w);
+      });
+      // Caixa roubada na garupa da moto
+      const loot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.56, 0.66), matteMat(0xd97706, 0.75));
+      loot.position.set(0, 1.05, 0.55);
+      bike.add(frame, loot);
+
+      const rider = createCuteCharacter({
+        skin: 0xdca47f,
+        hair: 0x111827,
+        topColor: 0x111827,
+        bottomColor: 0x1e293b,
+        banditMask: true,
+        stripedShirt: true,
+        scale: 0.92
+      });
+      rider.position.set(0, 0.42, -0.08);
+      rider.rotation.y = Math.PI;
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.05, 1.35, 22),
+        new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.05;
+
+      g.add(bike, rider, ring);
+      g.userData = { char: rider, ring };
+      return g;
+    }
+
+    // Van Blindada Chefão dos Ladrões (aparece periodicamente!)
+    function createBossVan() {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.15, 4.9), matteMat(0x1f2937, 0.55));
+      body.position.y = 1.48;
+      body.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.70, 0.38, 4.94), matteMat(0xe11d48, 0.5));
+      stripe.position.y = 1.35;
+      const sirenL = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      sirenL.position.set(-0.55, 2.68, 0);
+      const sirenR = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      sirenR.position.set(0.55, 2.68, 0);
+
+      // Ladrão na janela do teto provocando a Tata!
+      const bossChar = createCuteCharacter({
+        skin: 0xe6b898,
+        hair: 0x0f172a,
+        topColor: 0x111827,
+        bottomColor: 0x111827,
+        banditMask: true,
+        stripedShirt: true,
+        scale: 0.85
+      });
+      bossChar.position.set(0, 2.1, -0.6);
+
+      [[-1.35, -1.5], [1.35, -1.5], [-1.35, 1.5], [1.35, 1.5]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.50, 0.38, 14), matteMat(0x111827, 0.88));
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wx, 0.50, wz);
+        g.add(w);
+      });
+
+      g.add(body, stripe, sirenL, sirenR, bossChar);
+      g.userData = { sirenL, sirenR, bossChar };
+      return g;
+    }
+
+    // Carro civil fofinho (para desviar!)
+    function createCivilCar() {
+      const g = new THREE.Group();
+      const colors = [0x3b82f6, 0xf59e0b, 0x8b5cf6, 0x10b981, 0xec4899, 0xf8fafc];
+      const c = colors[Math.floor(Math.random() * colors.length)];
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.72, 3.85), matteMat(c, 0.5));
+      lower.position.y = 0.72;
+      lower.castShadow = true;
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.80, 0.68, 2.05), matteMat(0xf8fafc, 0.45));
+      cabin.position.set(0, 1.38, 0.15);
+      cabin.castShadow = true;
+      [[-1.08, -1.2], [1.08, -1.2], [-1.08, 1.2], [1.08, 1.2]].forEach(([wx, wz]) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.28, 12), matteMat(0x18181b, 0.88));
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wx, 0.38, wz);
+        g.add(w);
+      });
+      g.add(lower, cabin);
+      return g;
+    }
+
+    // Obstáculos na pista (Barreira de Obra, Tambores Caídos e Mancha de Óleo!)
+    function createObstacleMesh(kind) {
+      const g = new THREE.Group();
+      if (kind === 'barrier') {
+        const stripeTex = makeCanvasTexture((ctx, s) => {
+          ctx.fillStyle = '#f97316';
+          ctx.fillRect(0, 0, s, s);
+          ctx.fillStyle = '#ffffff';
+          for (let i = -s; i < s * 2; i += 64) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0); ctx.lineTo(i + 30, 0);
+            ctx.lineTo(i - 30, s); ctx.lineTo(i - 60, s);
+            ctx.closePath(); ctx.fill();
+          }
+        }, 1, 1, 128);
+        const board = new THREE.Mesh(
+          new THREE.BoxGeometry(2.65, 0.85, 0.35),
+          new THREE.MeshStandardMaterial({ map: stripeTex, roughness: 0.6 })
+        );
+        board.position.y = 0.88;
+        board.castShadow = true;
+        [-1.05, 1.05].forEach((lx) => {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, 0.55), matteMat(0x334155, 0.8));
+          leg.position.set(lx, 0.45, 0);
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 10), matteMat(0xf97316, 0.55));
+          cone.position.set(lx * 1.28, 0.36, 0.45);
+          g.add(leg, cone);
+        });
+        const flasher = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        flasher.position.set(0, 1.42, 0);
+        g.add(board, flasher);
+      } else if (kind === 'barrels') {
+        [[-0.55, 0], [0.55, 0.15], [0, -0.52]].forEach(([bx, bz], idx) => {
+          const barrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.46, 0.46, 1.15, 12),
+            matteMat(idx === 1 ? 0xef4444 : 0xeab308, 0.55)
+          );
+          barrel.position.set(bx, 0.58, bz);
+          barrel.castShadow = true;
+          g.add(barrel);
+        });
+      } else {
+        // Mancha de óleo escorregadia escura na pista
+        const oil = new THREE.Mesh(
+          new THREE.CircleGeometry(1.55, 18),
+          new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.12, metalness: 0.75 })
+        );
+        oil.rotation.x = -Math.PI / 2;
+        oil.position.y = 0.04;
+        const rim = new THREE.Mesh(
+          new THREE.RingGeometry(1.45, 1.65, 18),
+          new THREE.MeshBasicMaterial({ color: 0x6366f1, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+        );
+        rim.rotation.x = -Math.PI / 2;
+        rim.position.y = 0.045;
+        g.add(oil, rim);
+      }
+      return g;
+    }
+
+    // Coletáveis (Diesel, Café Turbo, Chave Inglesa de Reparo)
+    function createPickupMesh(kind) {
+      const g = new THREE.Group();
+      const col = kind === 'fuel' ? 0xf59e0b : (kind === 'coffee' ? 0x06b6d4 : 0x22c55e);
+      const base = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.68, 1),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.28 })
+      );
+      base.position.y = 1.15;
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 1.02, 20),
+        new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide })
+      );
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.y = 0.06;
+      g.add(base, halo);
+      return g;
+    }
+
+    // =========================================================================
+    // 8. PARTÍCULAS CARTOON + MANCHAS DE SANGUE RETRÔ GTA & MARCAS DE DRIFT!
+    // =========================================================================
+    const particles = [];
+    const roadDecals = []; // Manchas de sangue estilo GTA 1/2 + marcas pretas de pneu no Drift!
+    const puffGeo = new THREE.SphereGeometry(0.22, 8, 8);
+    const sparkGeo = new THREE.OctahedronGeometry(0.24, 0);
+    const skidGeo = new THREE.PlaneGeometry(0.42, 1.25);
+    const skidMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.58, depthWrite: false });
+
+    const bloodSplatterTex = makeCanvasTexture((ctx, s) => {
+      ctx.clearRect(0, 0, s, s);
+      // Mancha estilizada retrô GTA 1 & 2 (pixel/arcade splat)
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath();
+      ctx.arc(s * 0.5, s * 0.5, s * 0.24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * Math.PI * 2 + (i % 3) * 0.2;
+        const dist = s * (0.14 + (i % 4) * 0.08);
+        const rad = s * (0.04 + (i % 3) * 0.032);
+        ctx.beginPath();
+        ctx.arc(s * 0.5 + Math.cos(ang) * dist, s * 0.5 + Math.sin(ang) * dist, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#7f1d1d';
+      ctx.beginPath();
+      ctx.arc(s * 0.48, s * 0.52, s * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+    }, 1, 1, 128);
+
+    const bloodDecalGeo = new THREE.PlaneGeometry(2.6, 2.6);
+    const bloodDecalMat = new THREE.MeshBasicMaterial({
+      map: bloodSplatterTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false
+    });
+
+    function spawnBloodSplatter(x, z) {
+      const m = new THREE.Mesh(bloodDecalGeo, bloodDecalMat);
+      m.rotation.x = -Math.PI / 2;
+      m.rotation.z = Math.random() * Math.PI * 2;
+      m.scale.setScalar(0.85 + Math.random() * 0.45);
+      m.position.set(x, 0.045, z);
+      scene.add(m);
+      roadDecals.push({ mesh: m, life: 14 });
+      if (roadDecals.length > 90) {
+        const old = roadDecals.shift();
+        scene.remove(old.mesh);
+      }
+    }
+
+    function spawnSkidPair(x, yaw) {
+      [-1.36, 1.36].forEach((wx) => {
+        const m = new THREE.Mesh(skidGeo, skidMat);
+        m.rotation.x = -Math.PI / 2;
+        m.rotation.z = -yaw;
+        m.position.set(x + wx * Math.cos(yaw), 0.032, 2.55);
+        scene.add(m);
+        roadDecals.push({ mesh: m, life: 6.5 });
+      });
+      while (roadDecals.length > 90) {
+        const old = roadDecals.shift();
+        scene.remove(old.mesh);
+      }
+    }
+
+    function spawnParticles(x, y, z, count, color, speed = 7, isSmoke = false) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(
+          isSmoke ? puffGeo : sparkGeo,
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: isSmoke ? 0.65 : 0.95 })
+        );
+        m.position.set(x, y, z);
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * speed,
+          vy: isSmoke ? (1.6 + Math.random() * 1.4) : (3.5 + Math.random() * speed),
+          vz: isSmoke ? (4 + Math.random() * 4) : ((Math.random() - 0.5) * speed),
+          life: isSmoke ? 0.75 : (0.65 + Math.random() * 0.45),
+          maxLife: isSmoke ? 0.75 : 1.0,
+          isSmoke
+        });
+      }
+    }
+
+    // =========================================================================
+    // 9. ESTADO PRINCIPAL DO JOGO + SISTEMA DE CÂMERAS TROCÁVEIS
+    // =========================================================================
+    const truck = createTataTruck();
+    scene.add(truck);
+
+    const CAM_MODES = ['cabine', 'lateral', 'aerea'];
+    const CAM_LABELS = ['🪟 Cabine (Atrás da Tata)', '🚛 Visão Lateral', '🦅 Aérea Estilo GTA 1/2'];
+
+    const TOTAL_DURATION = 30 * 60; // 30 minutos = 1800 segundos!
+
+    const state = {
+      running: false,
+      paused: false,
+      endlessAfter30: false,
+      camMode: 0, // 0 = Cabine (Espectador atrás da Tata), 1 = Lateral, 2 = Aérea GTA
+      elapsed: 0,
+      timeLeft: TOTAL_DURATION,
+      km: 0,
+      score: 0,
+      thievesSmashed: 0,
+      combo: 1,
+      comboTimer: 0,
+      hp: 100,
+      fuel: 100,
+      turbo: 100,
+      turboActiveTimer: 0,
+      truckX: -1.8,
+      steerAngle: 0,
+      driftDir: 0,
+      driftAngle: 0,
+      driftCharge: 0,
+      driftSoundCd: 0,
+      skidTimer: 0,
+      oilSlideTimer: 0,
+      speed: 24,       // Unidades/s (escala: ~2.6x = km/h)
+      minSpeed: 10,    // Reduzida (~26 km/h)
+      maxSpeed: 56,    // Máxima acelerada (~145 km/h)
+      turboMax: 74,    // Com Turbo Café (~192 km/h)
+      biomeIdx: 0,
+      shake: 0,
+      spawnThiefTimer: 0.9,
+      spawnCarTimer: 2.2,
+      spawnObstacleTimer: 3.1,
+      spawnPickupTimer: 4.5,
+      nextBossAt: 75, // Primeiro comboio/van chefão aos 75s, depois a cada 110s!
+      bossEntity: null,
+      smokeTimer: 0,
+      brakeSoundCd: 0
+    };
+
+    const entities = []; // Ladrões, carros civis, obstáculos, coletáveis
+    const flyingThieves = []; // Ladrões voando girando no ar após serem atropelados!
+
+    // Controles unificados (Teclado + Botões na tela)
+    const input = {
+      left: false,
+      right: false,
+      accel: false,
+      brake: false,
+      drift: false
+    };
+
+    // =========================================================================
+    // 10. HELPERS DE UI, DIÁLOGOS DA TATA E TROCA DE CÂMERA
+    // =========================================================================
+    let speechTimeout = null;
+    function showTataSpeech(text, emoji = '👩‍🔧', speaker = 'Tata Caminhoneira', duration = 3200) {
+      const box = document.getElementById('tata-speech');
+      document.getElementById('speech-emoji').textContent = emoji;
+      document.getElementById('speech-speaker').textContent = speaker;
+      document.getElementById('speech-text').textContent = text;
+      box.classList.remove('hidden');
+      clearTimeout(speechTimeout);
+      speechTimeout = setTimeout(() => box.classList.add('hidden'), duration);
+    }
+
+    function spawnToast(text, colorClass = 'text-amber-300') {
+      const el = document.createElement('div');
+      el.className = `combo-pop fixed left-1/2 top-[34%] font-display text-2xl sm:text-3xl font-bold drop-shadow-[0_4px_0_rgba(15,23,42,0.95)] ${colorClass}`;
+      el.textContent = text;
+      document.getElementById('toast-layer').appendChild(el);
+      setTimeout(() => el.remove(), 1200);
+    }
+
+    function setCameraMode(idx) {
+      state.camMode = ((idx % 3) + 3) % 3;
+      document.querySelectorAll('.cam-pill').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.cam) === state.camMode);
+      });
+      // Tata permanece SEMPRE VISÍVEL inclusive na visão da cabine (câmera de espectador atrás dela!)
+      truck.userData.tataChar.visible = true;
+      // Ajusta FOV para máxima imersão em cada câmera
+      camera.fov = state.camMode === 0 ? 68 : (state.camMode === 1 ? 46 : 44);
+      camera.updateProjectionMatrix();
+      spawnToast(CAM_LABELS[state.camMode], 'text-sky-300');
+    }
+
+    function triggerTurboHorn() {
+      if (!state.running || state.paused) return;
+      audio.init();
+      audio.truckHorn();
+      // Checa se tem personagens na calçada por perto para acenar e dar bônus de respeito estilo GTA!
+      let cheered = false;
+      sidewalkNPCs.forEach((npc) => {
+        if (Math.abs(npc.mesh.position.z) < 20 && npc.cheeredCd <= 0) {
+          npc.cheeredCd = 4.5;
+          cheered = true;
+          spawnParticles(npc.mesh.position.x, 1.9, npc.mesh.position.z, 8, 0xf472b6, 6);
+        }
+      });
+      if (cheered) {
+        state.score += 100;
+        audio.respectChime();
+        spawnToast('💃 BUZINADA NA CALÇADA! +100 RESPEITO!', 'text-pink-300');
+      }
+      if (state.turbo >= 25) {
+        state.turbo = Math.max(0, state.turbo - 32);
+        state.turboActiveTimer = 2.4;
+        spawnToast('📯 FÓÓÓM! TURBO DA TATA!', 'text-amber-300');
+        spawnParticles(state.truckX, 2.2, -3.5, 14, 0xfacc15, 11);
+      }
+    }
+
+    function updateHUD() {
+      // Cronômetro 30:00 (ou tempo total no modo sem fim)
+      const secs = state.endlessAfter30 ? Math.floor(state.elapsed) : Math.max(0, Math.ceil(state.timeLeft));
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+      const ss = String(secs % 60).padStart(2, '0');
+      document.getElementById('hud-timer').textContent = state.endlessAfter30 ? `+${mm}:${ss}` : `${mm}:${ss}`;
+      document.getElementById('hud-thieves').textContent = state.thievesSmashed;
+      document.getElementById('hud-km').textContent = state.km.toFixed(1);
+      document.getElementById('hud-score').textContent = `${state.score} pts • Combo x${state.combo}`;
+
+      const kmh = Math.round(state.speed * 2.6);
+      document.getElementById('speed-value').textContent = kmh;
+      document.getElementById('speed-value-mobile').textContent = `${kmh} km/h`;
+
+      const hpPct = Math.max(0, Math.round(state.hp));
+      document.getElementById('hud-hp-txt').textContent = `${hpPct}%`;
+      document.getElementById('hud-hp-bar').style.width = `${hpPct}%`;
+
+      const fuelPct = Math.max(0, Math.round(state.fuel));
+      document.getElementById('hud-fuel-txt').textContent = `${fuelPct}%`;
+      document.getElementById('hud-fuel-bar').style.width = `${fuelPct}%`;
+
+      const turboPct = Math.round(state.turbo);
+      document.getElementById('turbo-pct').textContent = `${turboPct}%`;
+      document.getElementById('turbo-bar').style.width = `${turboPct}%`;
+      document.getElementById('turbo-bar-mobile').style.width = `${turboPct}%`;
+      document.getElementById('btn-horn').classList.toggle('turbo-ready', state.turbo >= 25);
+
+      const b = BIOMES[state.biomeIdx];
+      document.getElementById('hud-biome-icon').textContent = b.icon;
+      document.getElementById('hud-biome-name').textContent = b.name;
+    }
+
+    function openModal({ emoji, badge, title, desc, primaryText, onPrimary, showRestart = true }) {
+      document.getElementById('modal-emoji').textContent = emoji;
+      document.getElementById('modal-badge').textContent = badge;
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').textContent = desc;
+      document.getElementById('stat-thieves').textContent = state.thievesSmashed;
+      document.getElementById('stat-km').textContent = `${state.km.toFixed(1)} km`;
+      document.getElementById('stat-score').textContent = state.score;
+
+      const pBtn = document.getElementById('modal-primary-btn');
+      pBtn.textContent = primaryText;
+      pBtn.onclick = () => {
+        document.getElementById('modal-overlay').classList.add('hidden');
+        onPrimary();
+      };
+
+      const sBtn = document.getElementById('modal-secondary-btn');
+      sBtn.classList.toggle('hidden', !showRestart);
+      sBtn.onclick = () => {
+        document.getElementById('modal-overlay').classList.add('hidden');
+        startNewJourney();
+      };
+
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 11. SPAWN DE LADRÕES DE CARGA, CARROS, COLETÁVEIS E VAN CHEFÃO
+    // =========================================================================
+    function clearAllEntities() {
+      entities.forEach((e) => scene.remove(e.mesh));
+      entities.length = 0;
+      flyingThieves.forEach((f) => scene.remove(f.mesh));
+      flyingThieves.length = 0;
+      roadDecals.forEach((d) => scene.remove(d.mesh));
+      roadDecals.length = 0;
+      if (state.bossEntity) {
+        scene.remove(state.bossEntity.mesh);
+        state.bossEntity = null;
+      }
+      document.getElementById('boss-bar-wrap').classList.add('hidden');
+    }
+
+    function spawnThief() {
+      const isMoto = Math.random() < 0.42;
+      const lane = LANE_XS[Math.floor(Math.random() * LANE_XS.length)];
+      const mesh = isMoto ? createMotoThief() : createFootThief();
+      mesh.position.set(lane, 0, -175);
+      scene.add(mesh);
+
+      entities.push({
+        type: isMoto ? 'thief_moto' : 'thief_foot',
+        mesh,
+        x: lane,
+        z: -175,
+        baseX: lane,
+        phase: Math.random() * Math.PI * 2,
+        wiggleAmp: isMoto ? 1.85 : 0.95,
+        wiggleFreq: isMoto ? 2.6 : 1.9,
+        ownSpeed: isMoto ? 12 : 3.5, // Corre na frente da Tata
+        radius: isMoto ? 1.55 : 1.35
+      });
+    }
+
+    function spawnCivilCar() {
+      const lane = LANE_XS[Math.floor(Math.random() * LANE_XS.length)];
+      // Evita nascer exatamente em cima de outra entidade próxima
+      const busy = entities.some((e) => Math.abs(e.z - (-180)) < 18 && Math.abs(e.x - lane) < 2.5);
+      if (busy) return;
+      const mesh = createCivilCar();
+      mesh.position.set(lane, 0, -180);
+      scene.add(mesh);
+      entities.push({
+        type: 'civil',
+        mesh,
+        x: lane,
+        z: -180,
+        ownSpeed: 15 + Math.random() * 6,
+        radius: 1.55
+      });
+    }
+
+    function spawnObstacle() {
+      const lane = LANE_XS[Math.floor(Math.random() * LANE_XS.length)];
+      const busy = entities.some((e) => Math.abs(e.z - (-175)) < 16 && Math.abs(e.x - lane) < 2.6);
+      if (busy) return;
+      const r = Math.random();
+      const kind = r < 0.42 ? 'barrier' : (r < 0.76 ? 'barrels' : 'oil');
+      const mesh = createObstacleMesh(kind);
+      mesh.position.set(lane, 0, -175);
+      scene.add(mesh);
+      entities.push({
+        type: 'obstacle',
+        obstacleKind: kind,
+        mesh,
+        x: lane,
+        z: -175,
+        ownSpeed: 0,
+        radius: kind === 'oil' ? 1.45 : 1.5
+      });
+    }
+
+    function spawnPickup() {
+      const lane = LANE_XS[Math.floor(Math.random() * LANE_XS.length)];
+      let kind = 'coffee';
+      if (state.fuel < 55) kind = 'fuel';
+      else if (state.hp < 65 && Math.random() < 0.55) kind = 'repair';
+      else {
+        const r = Math.random();
+        kind = r < 0.42 ? 'fuel' : (r < 0.78 ? 'coffee' : 'repair');
+      }
+      const mesh = createPickupMesh(kind);
+      mesh.position.set(lane, 0, -165);
+      scene.add(mesh);
+      entities.push({
+        type: 'pickup',
+        pickupKind: kind,
+        mesh,
+        x: lane,
+        z: -165,
+        ownSpeed: 0,
+        radius: 1.45
+      });
+    }
+
+    function spawnBossVan() {
+      if (state.bossEntity) return;
+      const mesh = createBossVan();
+      mesh.position.set(0, 0, -110);
+      scene.add(mesh);
+      state.bossEntity = {
+        mesh,
+        x: 0,
+        z: -110,
+        hp: 3,
+        maxHp: 3,
+        hitCd: 0,
+        phase: 0
+      };
+      document.getElementById('boss-bar-wrap').classList.remove('hidden');
+      document.getElementById('boss-hp-label').textContent = '3/3';
+      document.getElementById('boss-hp-fill').style.width = '100%';
+      showTataSpeech('Olha lá a VAN BLINDADA dos ladrões! Acelera e atropela 3 vezes de frente!', '🚨', 'Alerta na Rodovia', 4200);
+      audio.truckHorn();
+    }
+
+    // Lançamento cartoon do ladrão atropelado voando girando pelos ares!
+    function launchFlyingThief(mesh) {
+      flyingThieves.push({
+        mesh,
+        vx: (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 10),
+        vy: 15 + Math.random() * 8,
+        vz: -22 - Math.random() * 14,
+        rx: (Math.random() - 0.5) * 14,
+        ry: (Math.random() - 0.5) * 16,
+        rz: (Math.random() - 0.5) * 14,
+        life: 1.5
+      });
+    }
+
+    // =========================================================================
+    // 12. INÍCIO E REINÍCIO DA JORNADA
+    // =========================================================================
+    function startNewJourney() {
+      audio.init();
+      clearAllEntities();
+
+      state.running = true;
+      state.paused = false;
+      state.endlessAfter30 = false;
+      state.elapsed = 0;
+      state.timeLeft = TOTAL_DURATION;
+      state.km = 0;
+      state.score = 0;
+      state.thievesSmashed = 0;
+      state.combo = 1;
+      state.comboTimer = 0;
+      state.hp = 100;
+      state.fuel = 100;
+      state.turbo = 100;
+      state.turboActiveTimer = 0;
+      state.truckX = -1.8;
+      state.steerAngle = 0;
+      state.driftDir = 0;
+      state.driftAngle = 0;
+      state.driftCharge = 0;
+      state.driftSoundCd = 0;
+      state.skidTimer = 0;
+      state.oilSlideTimer = 0;
+      state.speed = 26;
+      state.biomeIdx = 0;
+      state.shake = 0;
+      state.spawnThiefTimer = 0.8;
+      state.spawnCarTimer = 2.6;
+      state.spawnObstacleTimer = 3.2;
+      state.spawnPickupTimer = 5.0;
+      state.nextBossAt = 65;
+
+      truck.position.set(state.truckX, 0, 0);
+
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('top-hud').classList.remove('hidden');
+      document.getElementById('mission-bar').classList.remove('hidden');
+      document.getElementById('controls-hud').classList.remove('hidden');
+
+      setCameraMode(state.camMode);
+      updateHUD();
+      audio.truckHorn();
+      showTataSpeech('Partiu estrada! Segura o volante que nenhum ladrão de carga vai escapar da Tata!', '🚛', 'Tata Caminhoneira', 4000);
+    }
+
+    function togglePause() {
+      if (!state.running) return;
+      state.paused = !state.paused;
+      if (state.paused) {
+        audio.updateEngine(0, false);
+        openModal({
+          emoji: '☕',
+          badge: 'PARADA NO POSTO',
+          title: 'Jornada Pausada',
+          desc: 'Tata deu uma paradinha rápida para esticar as pernas e tomar um cafezinho. Pronta para voltar ao volante?',
+          primaryText: '▶️ Voltar para a Estrada',
+          onPrimary: () => { state.paused = false; }
+        });
+      } else {
+        document.getElementById('modal-overlay').classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 13. ATUALIZAÇÃO DAS 3 PERSPECTIVAS DE CÂMERA (CABINE / LATERAL / AÉREA)
+    // =========================================================================
+    const camDesiredPos = new THREE.Vector3();
+    const camDesiredLook = new THREE.Vector3();
+    const camCurrentLook = new THREE.Vector3(0, 2, -25);
+
+    function updateCamera(dt, t) {
+      const bob = Math.sin(t * (6 + state.speed * 0.25)) * 0.035;
+      const shakeX = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 0.45 : 0;
+      const shakeY = state.shake > 0 ? (Math.random() - 0.5) * state.shake * 0.35 : 0;
+
+      if (state.camMode === 0) {
+        // 1) VISÃO DA CABINE DE ESPECTADOR (ATRÁS DA TATA!)
+        // Fica dentro da cabine atrás do ombro da Tata vendo o boné dela, o volante girando, painel e a estrada!
+        camDesiredPos.set(
+          state.truckX - 0.32 + state.driftAngle * 0.45 + shakeX * 0.45,
+          2.96 + bob + shakeY * 0.45,
+          -0.66
+        );
+        camDesiredLook.set(
+          state.truckX - 0.46 + (state.steerAngle + state.driftAngle) * 4.4,
+          1.98 + bob * 0.4,
+          -34
+        );
+        camera.position.lerp(camDesiredPos, Math.min(1, dt * 15));
+        camCurrentLook.lerp(camDesiredLook, Math.min(1, dt * 15));
+      } else if (state.camMode === 1) {
+        // 2) VISÃO LATERAL CINEMATOGRÁFICA (mostra o caminhão inteiro de perfil, drift e pista à frente!)
+        camDesiredPos.set(state.truckX + 16.5 + shakeX, 5.2 + shakeY, -4.2);
+        camDesiredLook.set(state.truckX - 0.4, 1.85, -11.5);
+        camera.position.lerp(camDesiredPos, Math.min(1, dt * 7));
+        camCurrentLook.lerp(camDesiredLook, Math.min(1, dt * 7));
+      } else {
+        // 3) VISÃO AÉREA RETRÔ ESTILO GTA 1 & 2 (visão quase vertical sobre os prédios neon, calçadas e asfalto!)
+        const spdZoom = (state.speed - state.minSpeed) * 0.14;
+        camDesiredPos.set(state.truckX * 0.48 + shakeX, 34.0 + spdZoom + shakeY, 5.8);
+        camDesiredLook.set(state.truckX * 0.38, 0, -10.5);
+        camera.position.lerp(camDesiredPos, Math.min(1, dt * 8));
+        camCurrentLook.lerp(camDesiredLook, Math.min(1, dt * 8));
+      }
+
+      camera.lookAt(camCurrentLook);
+    }
+
+    // =========================================================================
+    // 14. LOOP PRINCIPAL (FÍSICA, COLISÕES, BIOMAS, ANIMAÇÕES E RENDERIZAÇÃO)
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function updateGame(dt, t) {
+      // Cronômetro da jornada de 30 minutos
+      state.elapsed += dt;
+      if (!state.endlessAfter30) {
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) {
+          state.timeLeft = 0;
+          state.paused = true;
+          audio.fanfare();
+          openModal({
+            emoji: '👑',
+            badge: '30 MINUTOS COMPLETOS!',
+            title: 'TATA RAINHA DA ESTRADA!',
+            desc: `Incrível!! Você completou a grande jornada de 30 minutos com o TATA EXPRESS, recuperou a carga e atropelou ${state.thievesSmashed} ladrões! Quer continuar dirigindo no Modo Sem Fim?`,
+            primaryText: '🚛 Continuar Dirigindo Sem Fim!',
+            onPrimary: () => {
+              state.endlessAfter30 = true;
+              state.paused = false;
+              showTataSpeech('Modo Sem Fim ativado! A estrada é toda nossa!! 🚛💨', '👑', 'Tata Rainha da Estrada', 4200);
+            }
+          });
+          return;
+        }
+      }
+
+      // Alternância suave de biomas a cada 90 segundos (para ver vários cenários durante os 30 min!)
+      const newBiome = Math.floor(state.elapsed / 90) % BIOMES.length;
+      if (newBiome !== state.biomeIdx) {
+        state.biomeIdx = newBiome;
+        const nb = BIOMES[newBiome];
+        showTataSpeech(`Entrando em ${nb.name}! Olho vivo nos ladrões de carga!`, nb.icon, 'Mudança de Trecho', 3800);
+      }
+
+      const b = BIOMES[state.biomeIdx];
+      scene.background.lerp(b.sky, dt * 1.4);
+      scene.fog.color.lerp(b.sky, dt * 1.4);
+      groundMat.color.lerp(b.ground, dt * 1.4);
+      sunLight.intensity += (b.sunInt - sunLight.intensity) * dt * 1.5;
+      hemiLight.intensity += (b.hemiInt - hemiLight.intensity) * dt * 1.5;
+      oceanMesh.visible = b.ocean;
+
+      // Faróis ligam automaticamente à noite!
+      const targetBeam = b.night ? 0.22 : 0.0;
+      truck.userData.headlightSpots.forEach((cone) => {
+        cone.material.opacity += (targetBeam - cone.material.opacity) * dt * 2.5;
+      });
+
+      // --- CONTROLE DE VELOCIDADE (ACELERAR, REDUZIR E TURBO!) ---
+      state.turboActiveTimer = Math.max(0, state.turboActiveTimer - dt);
+      state.brakeSoundCd = Math.max(0, state.brakeSoundCd - dt);
+      state.shake = Math.max(0, state.shake - dt * 2.6);
+
+      const topSpd = state.turboActiveTimer > 0 ? state.turboMax : state.maxSpeed;
+      if (state.turboActiveTimer > 0) {
+        state.speed += (topSpd - state.speed) * Math.min(1, dt * 4.5);
+      } else if (input.accel) {
+        state.speed = Math.min(state.maxSpeed, state.speed + 24 * dt);
+      } else if (input.brake) {
+        if (state.speed > 18 && state.brakeSoundCd <= 0) {
+          audio.airBrake();
+          state.brakeSoundCd = 0.7;
+        }
+        state.speed = Math.max(state.minSpeed, state.speed - 36 * dt);
+      } else {
+        // Velocidade de cruzeiro agradável (~75 km/h) se não estiver apertando nenhum pedal
+        const cruise = 28;
+        state.speed += (cruise - state.speed) * Math.min(1, dt * 0.9);
+      }
+
+      // Recarga suave de Turbo e consumo bem leve de Diesel (para durar a viagem!)
+      if (state.turboActiveTimer <= 0) {
+        state.turbo = Math.min(100, state.turbo + dt * 4.2);
+      }
+      state.fuel -= (0.42 + (state.speed / state.maxSpeed) * 0.45) * dt;
+      if (state.fuel <= 0) {
+        state.fuel = 0;
+        state.paused = true;
+        audio.bump();
+        openModal({
+          emoji: '⛽',
+          badge: 'PANE SECA NA ESTRADA!',
+          title: 'Acabou o Diesel da Tata!',
+          desc: 'Pegue os galões amarelos ⛽ na pista para manter o tanque cheio durante os 30 minutos! Quer abastecer no guincho e continuar?',
+          primaryText: '⛽ Abastecer e Continuar!',
+          onPrimary: () => {
+            state.fuel = 100;
+            state.hp = Math.max(state.hp, 60);
+            state.paused = false;
+            showTataSpeech('Tanque cheio de novo! Valeu, galera!', '⛽');
+          }
+        });
+        return;
+      }
+
+      // Distância percorrida
+      state.km += (state.speed * dt) / 48;
+
+      // Direção lateral suave + MECÂNICA DE DRIFT COM FAÍSCAS, MARCAS DE PNEU E MINI-TURBO!
+      let dirIn = 0;
+      if (input.left) dirIn -= 1;
+      if (input.right) dirIn += 1;
+
+      if (state.oilSlideTimer > 0) {
+        state.oilSlideTimer -= dt;
+        dirIn += Math.sin(t * 16) * 0.95;
+      }
+
+      state.driftSoundCd = Math.max(0, state.driftSoundCd - dt);
+      state.skidTimer = Math.max(0, state.skidTimer - dt);
+      const driftPill = document.getElementById('drift-pill');
+      const driftBtn = document.getElementById('btn-drift');
+
+      const canDrift = input.drift && state.speed > 18;
+      if (canDrift && (dirIn !== 0 || state.driftDir !== 0)) {
+        if (state.driftDir === 0 && dirIn !== 0) state.driftDir = Math.sign(dirIn);
+        state.driftCharge = Math.min(2.2, state.driftCharge + dt);
+        const targetDriftAngle = state.driftDir * 0.34 + dirIn * 0.12;
+        state.driftAngle += (targetDriftAngle - state.driftAngle) * Math.min(1, dt * 9);
+
+        driftPill.classList.remove('hidden');
+        driftBtn.classList.add('drift-charging');
+        const superCharged = state.driftCharge >= 1.15;
+        driftPill.textContent = superCharged ? '⚡ SUPER DRIFT PRONTO! SOLTE!' : '🔥 DRIFTING...';
+
+        if (state.driftSoundCd <= 0) {
+          audio.driftScreech();
+          state.driftSoundCd = 0.22;
+        }
+        if (state.skidTimer <= 0) {
+          spawnSkidPair(state.truckX, -state.driftAngle);
+          const sparkCol = superCharged ? 0x38bdf8 : 0xf97316;
+          spawnParticles(state.truckX - 1.3, 0.25, 2.8, 2, sparkCol, 5);
+          spawnParticles(state.truckX + 1.3, 0.25, 2.8, 2, sparkCol, 5);
+          state.skidTimer = 0.055;
+        }
+      } else {
+        // Soltou o Drift após carregar -> ganha impulso TURBO DE DRIFT!
+        if (state.driftCharge >= 0.55) {
+          const bigBoost = state.driftCharge >= 1.15;
+          state.turboActiveTimer = Math.max(state.turboActiveTimer, bigBoost ? 1.85 : 1.05);
+          state.score += bigBoost ? 150 : 75;
+          audio.driftBoost();
+          spawnToast(bigBoost ? '🔥 SUPER DRIFT BOOST! +150' : '⚡ DRIFT BOOST! +75', 'text-orange-300');
+          spawnParticles(state.truckX, 0.9, 3.2, 12, 0x38bdf8, 9);
+        }
+        state.driftDir = 0;
+        state.driftCharge = 0;
+        state.driftAngle += (0 - state.driftAngle) * Math.min(1, dt * 9);
+        driftPill.classList.add('hidden');
+        driftBtn.classList.remove('drift-charging');
+      }
+
+      const driftLateralBoost = state.driftDir !== 0 ? 1.38 : 1.0;
+      const lateralSpeed = (12.8 + state.speed * 0.08) * driftLateralBoost;
+      const effectiveDir = state.driftDir !== 0 ? (state.driftDir * 0.52 + dirIn * 0.72) : dirIn;
+      state.truckX += effectiveDir * lateralSpeed * dt;
+      const limitX = ROAD_WIDTH / 2 - 1.55;
+      state.truckX = Math.max(-limitX, Math.min(limitX, state.truckX));
+
+      state.steerAngle += (dirIn - state.steerAngle) * Math.min(1, dt * 10);
+      truck.position.x = state.truckX;
+      truck.rotation.y = -(state.steerAngle * 0.14 + state.driftAngle);
+
+      // Balanço fofinho da cabine, volante girando, Tata inclinando na curva e pingente balançando!
+      const td = truck.userData;
+      td.bodyGroup.rotation.z = (state.steerAngle + state.driftAngle * 1.4) * 0.065;
+      td.bodyGroup.position.y = Math.sin(t * (7 + state.speed * 0.25)) * 0.032;
+      td.steeringGroup.rotation.z = -(state.steerAngle + state.driftAngle) * 0.95;
+      td.charmPivot.rotation.z = (state.steerAngle + state.driftAngle) * 0.55 + Math.sin(t * 4.5) * 0.07;
+      if (td.tataChar && td.tataChar.userData.headGroup) {
+        td.tataChar.userData.headGroup.rotation.y = -(state.steerAngle + state.driftAngle) * 0.35;
+        td.tataChar.userData.headGroup.rotation.z = (state.steerAngle + state.driftAngle) * 0.14;
+      }
+
+      // Gira as 6 rodas e esterça o eixo dianteiro + fumaça nos escapamentos
+      td.wheels.forEach((w) => {
+        w.group.rotation.x -= state.speed * dt * 0.48;
+        if (w.isFront) w.group.rotation.y = -state.steerAngle * 0.34;
+      });
+      state.smokeTimer -= dt;
+      if (state.smokeTimer <= 0) {
+        const tip = td.exhaustTips[Math.random() < 0.5 ? 0 : 1];
+        spawnParticles(state.truckX + tip.x, tip.y, tip.z, 1, state.turboActiveTimer > 0 ? 0xfacc15 : 0xe2e8f0, 1.5, true);
+        state.smokeTimer = state.turboActiveTimer > 0 ? 0.06 : 0.18;
+      }
+
+      // Atualiza som do motor diesel
+      audio.updateEngine((state.speed - state.minSpeed) / (state.turboMax - state.minSpeed), true);
+
+      // Move texturas do asfalto, calçadas, chão e objetos da margem
+      roadTex.offset.y += (state.speed * dt) * 0.078;
+      sidewalkTex.offset.y += (state.speed * dt) * 0.12;
+      groundTex.offset.y += (state.speed * dt) * 0.11;
+
+      sceneryPool.forEach((item) => {
+        item.mesh.position.z += state.speed * dt;
+        if (item.mesh.position.z > 32) {
+          item.mesh.position.z -= 242;
+        }
+      });
+
+      // Atualiza personagens na calçada estilo GTA 1 & 2 acenando para a Tata!
+      sidewalkNPCs.forEach((npc) => {
+        npc.cheeredCd = Math.max(0, npc.cheeredCd - dt);
+        npc.mesh.position.z += state.speed * dt;
+        if (npc.mesh.position.z > 32) {
+          npc.mesh.position.z -= 238;
+        }
+        const ud = npc.mesh.userData;
+        if (ud && ud.rightArm) {
+          ud.rightArm.rotation.z = 2.3 + Math.sin(t * 7 + npc.phase) * 0.45;
+          ud.headGroup.rotation.y = Math.sin(t * 2.5 + npc.phase) * 0.22;
+        }
+      });
+
+      // Move marcas de pneu do Drift e manchas de sangue retrô GTA no asfalto!
+      for (let i = roadDecals.length - 1; i >= 0; i--) {
+        const d = roadDecals[i];
+        d.life -= dt;
+        d.mesh.position.z += state.speed * dt;
+        if (d.life <= 0 || d.mesh.position.z > 34) {
+          scene.remove(d.mesh);
+          roadDecals.splice(i, 1);
+        }
+      }
+
+      // Combo timer
+      if (state.comboTimer > 0) {
+        state.comboTimer -= dt;
+        if (state.comboTimer <= 0) state.combo = 1;
+      }
+
+      // --- SPAWN CONTÍNUO DE LADRÕES DE CARGA, CARROS E COLETÁVEIS ---
+      state.spawnThiefTimer -= dt;
+      if (state.spawnThiefTimer <= 0) {
+        spawnThief();
+        // Dificuldade/ritmo aumenta suavemente ao longo dos minutos
+        const pace = Math.max(0.58, 1.32 - state.elapsed * 0.0005);
+        state.spawnThiefTimer = pace + Math.random() * 0.55;
+      }
+
+      state.spawnCarTimer -= dt;
+      if (state.spawnCarTimer <= 0) {
+        spawnCivilCar();
+        state.spawnCarTimer = 2.4 + Math.random() * 2.2;
+      }
+
+      state.spawnObstacleTimer -= dt;
+      if (state.spawnObstacleTimer <= 0) {
+        spawnObstacle();
+        state.spawnObstacleTimer = 2.8 + Math.random() * 2.5;
+      }
+
+      state.spawnPickupTimer -= dt;
+      if (state.spawnPickupTimer <= 0) {
+        spawnPickup();
+        state.spawnPickupTimer = 4.6 + Math.random() * 2.6;
+      }
+
+      if (state.elapsed >= state.nextBossAt && !state.bossEntity) {
+        spawnBossVan();
+        state.nextBossAt = state.elapsed + 105;
+      }
+
+      // --- ATUALIZAÇÃO DA VAN CHEFÃO DOS LADRÕES ---
+      if (state.bossEntity) {
+        const bv = state.bossEntity;
+        bv.phase += dt * 1.45;
+        bv.hitCd = Math.max(0, bv.hitCd - dt);
+        // A Van tenta manter distância ~26m na frente, mas quando a Tata acelera/usa turbo ela alcança e atropela!
+        const desiredZ = bv.hitCd > 0 ? -36 : -14;
+        const speedAdv = (state.speed - 36) * dt * 1.4;
+        bv.z += (desiredZ - bv.z) * dt * 0.75 + speedAdv;
+        bv.z = Math.max(-72, Math.min(2, bv.z));
+        bv.x = Math.sin(bv.phase) * 5.2;
+        bv.mesh.position.set(bv.x, 0, bv.z);
+
+        // Sirenes piscando
+        const blink = Math.floor(t * 8) % 2 === 0;
+        bv.mesh.userData.sirenL.scale.setScalar(blink ? 1.3 : 0.8);
+        bv.mesh.userData.sirenR.scale.setScalar(blink ? 0.8 : 1.3);
+
+        // Colisão frontal da Tata com a Van Chefão!
+        const dx = Math.abs(bv.x - state.truckX);
+        const dz = Math.abs(bv.z - (-2.6));
+        if (dx < 2.65 && dz < 3.6 && bv.hitCd <= 0) {
+          bv.hp--;
+          bv.hitCd = 1.6;
+          state.shake = 1.0;
+          audio.smashThief(state.combo + 3);
+          spawnParticles(bv.x, 1.8, bv.z, 20, 0xf97316, 13);
+          document.getElementById('boss-hp-label').textContent = `${bv.hp}/${bv.maxHp}`;
+          document.getElementById('boss-hp-fill').style.width = `${(bv.hp / bv.maxHp) * 100}%`;
+
+          if (bv.hp <= 0) {
+            state.thievesSmashed += 5;
+            state.score += 1200;
+            state.fuel = Math.min(100, state.fuel + 30);
+            state.hp = Math.min(100, state.hp + 25);
+            launchFlyingThief(bv.mesh);
+            state.bossEntity = null;
+            document.getElementById('boss-bar-wrap').classList.add('hidden');
+            audio.fanfare();
+            spawnToast('💥 VAN DOS LADRÕES DETONADA! +1200!', 'text-yellow-300');
+            showTataSpeech('ISSO AÍ!! Carga todinha recuperada! Mandei a quadrilha inteira pra lua!! 😂🚛', '🏆');
+          } else {
+            spawnToast(`💥 PANCADA NA VAN! (${bv.hp} restantes)`, 'text-orange-300');
+          }
+        }
+      }
+
+      // --- ATUALIZAÇÃO E COLISÃO DE LADRÕES, CARROS E COLETÁVEIS ---
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const e = entities[i];
+        e.z += (state.speed - e.ownSpeed) * dt;
+
+        if (e.type === 'thief_foot' || e.type === 'thief_moto') {
+          e.phase += dt * e.wiggleFreq;
+          e.x = Math.max(-6.2, Math.min(6.2, e.baseX + Math.sin(e.phase) * e.wiggleAmp));
+          e.mesh.position.set(e.x, 0, e.z);
+          if (e.type === 'thief_foot' && e.mesh.userData.char) {
+            const c = e.mesh.userData.char.userData;
+            c.leftLeg.rotation.x = Math.sin(t * 14 + e.phase) * 0.7;
+            c.rightLeg.rotation.x = -Math.sin(t * 14 + e.phase) * 0.7;
+          }
+          if (e.mesh.userData.ring) {
+            e.mesh.userData.ring.scale.setScalar(1 + Math.sin(t * 8) * 0.12);
+          }
+        } else if (e.type === 'pickup') {
+          e.mesh.position.set(e.x, 0, e.z);
+          e.mesh.children[0].rotation.y += dt * 3.2;
+          e.mesh.children[0].position.y = 1.15 + Math.sin(t * 5 + i) * 0.22;
+        } else {
+          e.mesh.position.set(e.x, 0, e.z);
+        }
+
+        // Checa colisão com o caminhão da Tata (área do para-choque e corpo: z entre -4.6 e +3.2)
+        const dx = Math.abs(e.x - state.truckX);
+        const hitZ = (e.z > -5.1 && e.z < 3.4);
+
+        if (hitZ && dx < (1.45 + e.radius * 0.65)) {
+          if (e.type === 'thief_foot' || e.type === 'thief_moto') {
+            // ATROPELOU LADRÃO DE CARGA!! (COM MANCHA DE SANGUE RETRÔ ESTILO GTA 1 & 2!)
+            state.thievesSmashed++;
+            state.combo = Math.min(20, state.combo + 1);
+            state.comboTimer = 4.5;
+            const driftBonus = state.driftDir !== 0 ? 1.5 : 1.0;
+            const pts = Math.round((e.type === 'thief_moto' ? 180 : 120) * state.combo * driftBonus);
+            state.score += pts;
+            state.turbo = Math.min(100, state.turbo + 12);
+            state.shake = 0.62;
+
+            audio.smashThief(state.combo);
+            spawnBloodSplatter(e.x, e.z);
+            spawnParticles(e.x, 1.2, e.z, 18, 0xdc2626, 12);
+            spawnParticles(e.x, 1.4, e.z, 10, 0x991b1b, 9);
+            spawnParticles(e.x, 1.5, e.z, 8, 0xfacc15, 10);
+            launchFlyingThief(e.mesh);
+            entities.splice(i, 1);
+
+            const phrases = [
+              `🩸 SPLAT!! +${pts} LADRÃO ATROPELADO!`,
+              `🔥 DRIFT KILL! COMBO x${state.combo}!`,
+              `💥 +${pts}! MANCHA NO ASFALTO!`,
+              `🚛 ELIMINADO! COMBO x${state.combo}`
+            ];
+            spawnToast(state.driftDir !== 0 ? phrases[1] : phrases[state.thievesSmashed % phrases.length], 'text-rose-400');
+
+            if (state.thievesSmashed % 10 === 0) {
+              showTataSpeech(`Já foram ${state.thievesSmashed} ladrões de carga pro espaço!! Ninguém mexe com o TATA EXPRESS!`, '😎');
+            }
+            continue;
+          } else if (e.type === 'obstacle') {
+            // Bateu em obstáculo da pista (Barreira, Tambores ou Mancha de Óleo!)
+            if (e.obstacleKind === 'oil') {
+              state.oilSlideTimer = 1.65;
+              state.shake = 0.45;
+              audio.driftScreech();
+              spawnSkidPair(state.truckX, 0.25);
+              spawnToast('🛢️ ÓLEO NA PISTA! SEGURA O VOLANTE!', 'text-indigo-300');
+              scene.remove(e.mesh);
+              entities.splice(i, 1);
+            } else {
+              state.hp -= state.turboActiveTimer > 0 ? 5 : 12;
+              state.combo = 1;
+              state.speed = Math.max(state.minSpeed, state.speed * 0.68);
+              state.shake = 0.85;
+              audio.bump();
+              spawnParticles(e.x, 1.1, e.z, 14, 0xf97316, 10);
+              spawnToast('🚧 OBSTÁCULO! DESVIE COM DRIFT!', 'text-orange-400');
+              launchFlyingThief(e.mesh);
+              entities.splice(i, 1);
+              if (state.hp <= 0) {
+                state.hp = 0;
+                state.paused = true;
+                openModal({
+                  emoji: '🚧',
+                  badge: 'CAMINHÃO AVARIADO!',
+                  title: 'Bateu nos Obstáculos da Obra!',
+                  desc: 'As barreiras e tambores amassaram o para-choque da Tata! Use o DRIFT [Shift / 🔥] para desviar dos obstáculos e acertar só os ladrões!',
+                  primaryText: '🔧 Consertar e Voltar para a Estrada!',
+                  onPrimary: () => {
+                    state.hp = 100;
+                    state.fuel = Math.max(state.fuel, 50);
+                    state.paused = false;
+                  }
+                });
+                return;
+              }
+            }
+            continue;
+          } else if (e.type === 'pickup') {
+            audio.pickup();
+            if (e.pickupKind === 'fuel') {
+              state.fuel = Math.min(100, state.fuel + 34);
+              spawnToast('⛽ +34% DIESEL!', 'text-amber-300');
+            } else if (e.pickupKind === 'coffee') {
+              state.turbo = 100;
+              state.turboActiveTimer = 2.0;
+              spawnToast('☕ CAFÉ TURBO CHEIO!', 'text-cyan-300');
+            } else {
+              state.hp = Math.min(100, state.hp + 30);
+              spawnToast('🔧 +30% INTEGRIDADE!', 'text-emerald-300');
+            }
+            spawnParticles(e.x, 1.3, e.z, 12, 0x38bdf8, 8);
+            scene.remove(e.mesh);
+            entities.splice(i, 1);
+            continue;
+          } else if (e.type === 'civil') {
+            // Bateu em carro civil inocente -> perde integridade e reseta combo
+            state.hp -= state.turboActiveTimer > 0 ? 6 : 14;
+            state.combo = 1;
+            state.speed = Math.max(state.minSpeed, state.speed * 0.62);
+            state.shake = 0.9;
+            audio.bump();
+            spawnParticles(e.x, 1.2, e.z, 12, 0xef4444, 9);
+            spawnToast('🚗 OPA! DESVIE DOS CARROS!', 'text-rose-400');
+            scene.remove(e.mesh);
+            entities.splice(i, 1);
+
+            if (state.hp <= 0) {
+              state.hp = 0;
+              state.paused = true;
+              openModal({
+                emoji: '🔧',
+                badge: 'CAMINHÃO AVARIADO!',
+                title: 'Hora da Oficina Expressa!',
+                desc: 'Os carros civis arranharam demais o para-choque da Tata! Lembre: atropele só os LADRÕES DE CARGA (com círculo vermelho/laranja) e desvie dos carros comuns.',
+                primaryText: '🔧 Consertar e Voltar para a Estrada!',
+                onPrimary: () => {
+                  state.hp = 100;
+                  state.fuel = Math.max(state.fuel, 50);
+                  state.paused = false;
+                  showTataSpeech('Para-choque zero bala de novo! Vamos atrás daqueles ladrões!', '🔧');
+                }
+              });
+              return;
+            }
+            continue;
+          }
+        }
+
+        // Remove entidades que já ficaram para trás
+        if (e.z > 28) {
+          scene.remove(e.mesh);
+          entities.splice(i, 1);
+        }
+      }
+
+      // --- LADRÕES VOANDO GIRANDO NO AR (CARTOON!) ---
+      for (let i = flyingThieves.length - 1; i >= 0; i--) {
+        const f = flyingThieves[i];
+        f.life -= dt;
+        f.mesh.position.x += f.vx * dt;
+        f.mesh.position.y += f.vy * dt;
+        f.mesh.position.z += f.vz * dt;
+        f.vy -= 18 * dt;
+        f.mesh.rotation.x += f.rx * dt;
+        f.mesh.rotation.y += f.ry * dt;
+        f.mesh.rotation.z += f.rz * dt;
+        if (f.life <= 0) {
+          scene.remove(f.mesh);
+          flyingThieves.splice(i, 1);
+        }
+      }
+
+      // --- PARTÍCULAS ---
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        if (!p.isSmoke) p.vy -= 14 * dt;
+        else p.mesh.scale.addScalar(dt * 1.4);
+        p.mesh.material.opacity = Math.max(0, (p.life / p.maxLife) * (p.isSmoke ? 0.6 : 1));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      // Missão dinâmica no topo
+      const mText = state.bossEntity
+        ? '🚨 CHEFÃO NA PISTA! Acelera e atropela a Van Blindada 3 vezes!'
+        : `🎯 Atropele os ladrões de carga (círculo vermelho)! • Câmera: ${CAM_LABELS[state.camMode]}`;
+      document.getElementById('mission-pill').textContent = mText;
+
+      updateHUD();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const t = clock.elapsedTime;
+
+      if (state.running && !state.paused) {
+        updateGame(dt, t);
+        updateCamera(dt, t);
+      } else if (!state.running) {
+        // Preview bonito girando ao redor do caminhão da Tata na tela inicial!
+        roadTex.offset.y += dt * 1.2;
+        truck.userData.wheels.forEach((w) => { w.group.rotation.x -= dt * 6; });
+        const angle = t * 0.35;
+        camera.position.set(Math.sin(angle) * 11.5, 4.6, Math.cos(angle) * 11.5 - 0.5);
+        camera.lookAt(0, 1.9, 0.2);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 15. EVENTOS DE TECLADO, TOUCH, BOTÕES DE CÂMERA E TELA CHEIA
+    // =========================================================================
+    function bindHoldButton(id, prop) {
+      const btn = document.getElementById(id);
+      const start = (e) => {
+        e.preventDefault();
+        audio.init();
+        input[prop] = true;
+        btn.classList.add('pressed');
+      };
+      const end = (e) => {
+        e.preventDefault();
+        input[prop] = false;
+        btn.classList.remove('pressed');
+      };
+      btn.addEventListener('pointerdown', start);
+      btn.addEventListener('pointerup', end);
+      btn.addEventListener('pointerleave', end);
+      btn.addEventListener('pointercancel', end);
+    }
+
+    bindHoldButton('btn-left', 'left');
+    bindHoldButton('btn-right', 'right');
+    bindHoldButton('btn-accel', 'accel');
+    bindHoldButton('btn-brake', 'brake');
+    bindHoldButton('btn-drift', 'drift');
+
+    document.getElementById('btn-horn').addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      triggerTurboHorn();
+    });
+
+    // Botões das 3 câmeras no HUD e no menu inicial
+    document.querySelectorAll('.cam-pill').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraMode(Number(btn.dataset.cam)));
+    });
+    document.getElementById('btn-cycle-cam').addEventListener('click', () => setCameraMode(state.camMode + 1));
+
+    document.querySelectorAll('.start-cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const c = Number(btn.dataset.startCam);
+        state.camMode = c;
+        document.querySelectorAll('.start-cam-btn').forEach((b) => {
+          const active = Number(b.dataset.startCam) === c;
+          b.className = active
+            ? 'start-cam-btn bg-amber-500 text-white font-display font-bold text-xs py-2 rounded-xl border-2 border-amber-200 shadow'
+            : 'start-cam-btn bg-slate-100 text-slate-700 font-display font-bold text-xs py-2 rounded-xl border-2 border-slate-200';
+        });
+      });
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', startNewJourney);
+    document.getElementById('btn-pause').addEventListener('click', togglePause);
+    document.getElementById('btn-dismiss-portrait').addEventListener('click', () => {
+      document.getElementById('portrait-banner').classList.remove('show-hint');
+    });
+
+    document.getElementById('btn-mute').addEventListener('click', () => {
+      audio.muted = !audio.muted;
+      document.getElementById('btn-mute').textContent = audio.muted ? '🔇' : '🔊';
+      if (audio.muted) audio.updateEngine(0, false);
+    });
+
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(() => {});
+          }
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      } catch (e) {}
+    });
+
+    // Controles de Teclado + bloqueio de rolagem acidental
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') input.accel = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = true;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ') {
+        input.drift = true;
+        document.getElementById('btn-drift').classList.add('pressed');
+      }
+      if (e.code === 'Space' && !e.repeat) triggerTurboHorn();
+      if (e.code === 'KeyC' && !e.repeat && state.running) setCameraMode(state.camMode + 1);
+      if (e.code === 'Digit1' && state.running) setCameraMode(0);
+      if (e.code === 'Digit2' && state.running) setCameraMode(1);
+      if (e.code === 'Digit3' && state.running) setCameraMode(2);
+      if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat && state.running) togglePause();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') input.accel = false;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') input.brake = false;
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyZ') {
+        input.drift = false;
+        document.getElementById('btn-drift').classList.remove('pressed');
+      }
+    });
+
+    // Impede rolagem/zoom acidental no celular
+    document.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 0) e.preventDefault();
+    }, { passive: false });
+
+    // Responsividade total do canvas 3D
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Inicia o loop de animação assim que a janela carrega
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>
