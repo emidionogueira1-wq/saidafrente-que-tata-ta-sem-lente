@@ -2,9 +2,9 @@
 
 Uma aventura de direção e exploração com **Tatá** ao volante. Veja a pista de dentro da cabine, dirija pela região e desça para continuar a pé. A primeira entrega começa com um carregamento de farinha para a **Padaria Aurora**.
 
-## Jogar no navegador
+## [▶ Jogar agora no navegador](https://tata-caminhoneira-estradas-do-vale.workspace-de-3179.chatgpt.site/)
 
-A versão para navegador está preparada neste repositório. O endereço público do jogo fica disponível depois que o GitHub Pages for ativado.
+O endereço acima é público, não exige conta nem instalação e pode ser compartilhado diretamente. No celular, prefira a horizontal.
 
 ### Como jogar
 
