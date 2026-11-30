@@ -5,6 +5,7 @@
 Tatá cuida da Fazenda Boa Vista e da vida com Esther, sua namorada. Douglas, seu melhor amigo, passa na vila. Alceu e Anakin ficam no terreiro e na varanda.
 
 - Prepare a terra, semeie feijão, milho e abóbora, regue e durma para avançar o dia. A chuva rega a lavoura; trabalhar gasta energia.
+- A pé, a Fazenda Boa Vista usa terreno em mosaico e construções, árvores e objetos desenhados no mesmo estilo de pixel art, com câmera de três quartos. A cabine e os modos de frete seguem separados.
 - O quadro superior mostra hora, clima e moedas. Use a barra de ferramentas (teclas 1–8) para cuidar dos canteiros, escolher sementes e abrir a cesta, o caderno ou o mapa. No controle, aperte o analógico esquerdo para alternar a semente.
 - Venda na vila, faça entregas a Esther e Douglas, cuide dos pets e reinvista em irrigação, galinheiro, pomar, moinho, meliponário e coreto.
 - Use WASD ou setas para caminhar, E para interagir e M para o mapa. No celular, use o joystick esquerdo e os botões à direita com o aparelho deitado. Controle Bluetooth/USB: pressione um botão após conectar; analógico esquerdo ou direcional para mover, A/✕ para ação, Y/△ para ação secundária, X/□ para entrar/sair, LB/L1 para mapa, RB/R1 para derrapar, RT/R2 para acelerar, LT/L2 para frear/ré, Menu/Options para pausar e Select/View para o guia. B/○ fecha menus e mapa. A agenda do caderno mostra os vínculos.

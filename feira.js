@@ -6,7 +6,7 @@ const stops={
 };
 const rowXs=[928,923,918],rowYs=[4948,4945,4942,4939,4936,4933];
 const detour=[{x:940,y:4870,short:'Rua Norte'},{x:1025,y:4870,short:'Rua da Feira'}];
-function walkingScale(){if(isLife())return nearEstate(person)?7.25:5.4;return fairActive()&&(onTractor()||distance(person,stops.dock)<32||distance(person,stops.aurora)<25)?8:3.2}
+function walkingScale(){if(isLife())return nearEstate(person)?5.65:5.4;return fairActive()&&(onTractor()||distance(person,stops.dock)<32||distance(person,stops.aurora)<25)?8:3.2}
 const cropTotal=rowXs.length*rowYs.length;
 const chapters={
   rita:[1,'Rita','rita','A chuva rompeu a correia do trator. Procure Rita na central.'],

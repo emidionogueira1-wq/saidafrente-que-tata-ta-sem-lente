@@ -50,7 +50,9 @@ function dashboard(W,H,speed){
   for(let i=0;i<6;i++)path(g,[[W*.79,y+base*(.17+i*.075)],[W*.92,y+base*(.17+i*.075)]],'#152426',2)
 }
 function streetMap(W,H){
-  const scale=walkingScale(), X=x=>W/2+(x-person.x)*scale,Y=y=>H/2+(y-person.y)*scale;
+  const scale=walkingScale();
+  if(isLife()&&person.x>195&&person.x<790&&person.y>4820&&person.y<5240){paintFarmView(W,H,scale);return}
+  const X=x=>W/2+(x-person.x)*scale,Y=y=>H/2+(y-person.y)*scale;
   // The regional atlas uses 4 m texels. Draw the nearby paving at walking scale.
   for(const [tx,ty] of towns){
     if(Math.abs(tx-person.x)>400||Math.abs(ty-person.y)>400)continue;
