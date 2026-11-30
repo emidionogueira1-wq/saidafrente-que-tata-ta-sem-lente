@@ -38,3 +38,21 @@
 #drift{color:#ffdc9a;border-color:#d2a15c!important}#drift.sliding{color:#213333;background:#ffd17a}
 .life #order{top:auto;bottom:78px;width:255px;max-width:39vw;padding:8px 10px;background:#1e403edc;border-top-color:#dbad69}.life #order b{font-size:16px}.life #order #hint{font-size:12px}.life #order #job,.life #order #other{padding:7px 9px}.life #order #meters:empty{display:none}.life header strong{color:#ffedc8}.life header small{color:#f4e0b7}.life nav a{display:none}#wallet{color:#ffd37e}
 @media(max-height:520px){.book{padding:12px 20px}#start #begin,#start #free-mode{min-height:29px;padding:4px 10px;margin-top:4px}#life-start{min-height:33px}.life #order{bottom:59px;max-width:30vw}.life #order b{font-size:14px}.life #order #hint{font-size:11px}.life #order #other,.life #order #job{padding:5px;font-size:11px}.life #order #other{margin-left:2px}.life nav button{padding:6px 7px;font-size:12px}.journal-head{padding:6px 10px}.journal-head h2{font-size:20px}.journal-head small{font-size:9px}.tabs{padding:4px 7px}.tabs button{padding:4px 7px}#book-list article{min-height:43px}#controls button{min-height:41px}.map #order{display:none}}
+
+/* Analógico esquerdo com captura própria; ação à direita no toque. */
+#controls{align-items:end;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));z-index:3}
+#controls #stick{position:relative;display:grid;place-items:center;width:clamp(78px,13vmin,112px);aspect-ratio:1;border:1px solid #eece977a;border-radius:50%;background:#132c32b8;box-shadow:inset 0 0 0 7px #08131840,0 3px 12px #12262a40;pointer-events:auto;touch-action:none;user-select:none;overflow:visible}
+#stick-thumb{width:41%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 37% 30%,#e8c181,#bc8447);border:2px solid #f4d392;box-shadow:0 2px 7px #101b1aa6;pointer-events:none}
+#controls .stick-marks{position:absolute;inset:14%;border:1px dashed #efcd8877;border-radius:50%;text-indent:-999px;overflow:hidden;pointer-events:none}
+#stick.steering{background:#143b3cc9}
+#pad-status{font-size:11px;color:#dec693;margin:8px 0 0}
+body:not(.vehicle) #controls :is([data-k=w],[data-k=s]){display:none}
+#start :focus,#life-book :focus{outline:2px solid #ecad48;outline-offset:2px}
+@media (pointer:coarse), (max-width:620px){
+  .life #order{top:auto;bottom:calc(max(6px,env(safe-area-inset-bottom)) + clamp(84px,13vmin,118px));max-width:min(45vw,255px)}
+  #order{pointer-events:none}
+  #order :is(#job,#other){position:fixed;pointer-events:auto;bottom:max(8px,env(safe-area-inset-bottom));right:calc(max(14px,env(safe-area-inset-right)) + 118px);margin:0;z-index:5;max-width:45vw;min-height:42px}
+  #order #other{right:max(14px,env(safe-area-inset-right));width:112px;min-height:42px;font-size:11px;padding:4px 6px}
+  .vehicle #order :is(#job,#other){bottom:calc(max(8px,env(safe-area-inset-bottom)) + 49px)}
+  .vehicle #radar{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 99px)}
+}

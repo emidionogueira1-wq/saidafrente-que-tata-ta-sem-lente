@@ -71,7 +71,7 @@ pixelPicture('tata-corpo',20,29,(c,r,p)=>{
  p([[4,6],[5,2],[8,0],[13,1],[15,4],[17,5],[17,7],[4,8],[1,7]],'#a56837');r(6,3,8,2,'#e2aa59');r(4,5,12,2,'#efbd69');r(4,8,3,6,'#613f38');r(3,13,3,5,'#553c36');r(10,14,5,2,'#efc365')
 });
 function paintTata(x,y,k){
- const sp=fairPictures['tata-corpo'],moving=held.size||Object.values(keys).some(Boolean),beat=moving?Math.sin(clock*13):0,w=k*2,h=k*2.95;
+ const sp=fairPictures['tata-corpo'],moving=held.size||touchStick.x||touchStick.y||padInput.x||padInput.y||Object.values(keys).some(Boolean),beat=moving?Math.sin(clock*13):0,w=k*2,h=k*2.95;
  g.save();g.imageSmoothingEnabled=false;g.fillStyle='#304c4b55';g.beginPath();g.ellipse(x,y,w*.38,h*.095,0,0,7);g.fill();
  for(let i=0;i<2;i++){const xx=x+w*(i*.27-.25),yy=y-h*.26+beat*(i?1:-1)*k*.13;g.fillStyle='#37505e';g.fillRect(xx,yy,w*.2,h*.2);g.fillStyle='#604938';g.fillRect(xx-.3,yy+h*.16,w*.24,h*.08)}
  g.drawImage(sp,x-w/2,y-h,w,h);g.restore()

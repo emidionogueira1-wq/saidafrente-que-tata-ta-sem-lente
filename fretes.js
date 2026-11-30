@@ -40,7 +40,7 @@ function recover(){
 }
 function mapToggle(){show=!show;v=0;clearInputs();document.body.classList.toggle('map',show)}
 job.onclick=action;other.onclick=()=>choose(1);door.onclick=useDoor;tow.onclick=recover;atlas.onclick=mapToggle;$('radar').onclick=mapToggle;
-function clearInputs(){held.clear();keys={};sliding=false;slip=0;braking=false;reverseReady=false;document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
+function clearInputs(){resetStick();padInput.x=padInput.y=padInput.shift=padInput.brake=padInput.gas=0;analogBrake=false;held.clear();keys={};sliding=false;slip=0;braking=false;reverseReady=false;document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
 window.addEventListener('pointerup',e=>{const b=document.querySelector('[data-pointer="'+e.pointerId+'"]');if(b){held.delete(b.dataset.k);pedal(b.dataset.k,false);b.classList.remove('held');delete b.dataset.pointer}});
 onblur=clearInputs;document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInputs();v=0;last=0}});
 function pedal(k,on){
@@ -75,10 +75,19 @@ function impact(){
 }
 function update(dt){
   if(show||gameMode==='menu'||pane)return;clock+=dt;messageLife=Math.max(0,messageLife-dt);
-  const down=k=>held.has(k)||keys[k],lr=+!!down('d')-+!!down('a');
+  const digital=k=>held.has(k)||keys[k];
+  const analog=padInput.x||padInput.y||padInput.gas||padInput.brake?padInput:touchStick;
+  const vehicle=driving||(fairActive()&&onTractor()),lim=n=>Math.max(-1,Math.min(1,n));
+  const lr=lim(+!!digital('d')-+!!digital('a')+analog.x),
+    fb=lim(+!!digital('s')-+!!digital('w')+analog.y),
+    brake=vehicle&&Math.max(padInput.brake,analog.y>.22?analog.y:0)>.2,
+    gas=vehicle&&Math.max(padInput.gas,analog.y<-.22?-analog.y:0)>.2;
+  if(brake!==analogBrake){analogBrake=brake;if(brake||!digital('s'))pedal('s',brake)}
+  if(gas&&!brake)pedal('w',true);
+  const down=k=>digital(k)||(k==='s'?brake:k==='w'?gas:k==='shift'?padInput.shift:false);
   lifeTick(dt);
   if(fairActive()){tickFair(dt);if(onTractor()){driveTractor(dt,down,lr);return}}
-  if(!driving){let fb=+!!down('s')-+!!down('w'),step=dt*(isLife()?6.8:4)/Math.max(1,Math.hypot(lr,fb));if(lr||fb){heading=Math.atan2(fb,lr);move(person,lr*step,0);move(person,0,fb*step)}return}
+  if(!driving){let step=dt*(isLife()?6.8:4)/Math.max(1,Math.hypot(lr,fb));if(lr||fb){heading=Math.atan2(fb,lr);move(person,lr*step,0);move(person,0,fb*step)}return}
   const tonnes=mass(),accel=5.2/(1+tonnes*.23),service=11/(1+tonnes*.12),onRoad=Math.abs(truck.x-940)<10&&truck.y>4800&&truck.y<5500||[0xff5a5753,0xff98d6ea].includes(ground(truck.x,truck.y));
   if(emergency||down(' ')){v=slow(v,dt*service*1.3);if(!v)emergency=false}
   else if(down('s')){if(braking||!reverseReady)v=slow(v,service*dt);else v=Math.max(-4,v-accel*.55*dt)}
