@@ -92,7 +92,7 @@ for(const name of architecture)for(const side of ['frente','lateral']){
 function buildingModel(o){
  if(o.model)return o.model;
  const port=o.x>3000,serra=o.y<1800;
- const name=o.type==='bakery'?'padaria':o.type==='tower'?((Math.round(o.x)%3===0&&!port)?'cinema':'oficina'):(port&&Math.round(o.x)%2?'oficina':serra&&Math.round(o.y)%2?'padaria':'sobrado');
+ const name=o.brand?o.brand:o.type==='bakery'?'padaria':o.type==='tower'?((Math.round(o.x)%3===0&&!port)?'cinema':'oficina'):(port&&Math.round(o.x)%2?'oficina':serra&&Math.round(o.y)%2?'padaria':'sobrado');
  const town=towns.reduce((a,b)=>Math.hypot(o.x-a[0],o.y-a[1])<Math.hypot(o.x-b[0],o.y-b[1])?a:b);
  const dx=o.x-town[0]-85*Math.round((o.x-town[0])/85),dy=o.y-town[1]-85*Math.round((o.y-town[1])/85);
  const fx=o.type==='bakery'?-1:Math.abs(dx)<Math.abs(dy)?-Math.sign(dx||1):0,fy=fx===0?-Math.sign(dy||1):0;

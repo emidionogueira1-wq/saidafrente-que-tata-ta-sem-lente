@@ -1,6 +1,6 @@
 # Tatá Caminhoneira: Estradas do Vale
 
-Uma aventura de direção e exploração com **Tatá** ao volante. Veja a pista de dentro da cabine, dirija pela região e desça para continuar a pé. A primeira entrega começa com um carregamento de farinha para a **Padaria Aurora**.
+Uma aventura de direção e exploração com **Tatá** ao volante. Veja a pista de dentro da cabine, dirija pela região e desça para continuar a pé. Escolha farinha para a **Padaria Aurora** (1,2 t) ou bobinas para a **Oficina Rio Claro** (4,8 t).
 
 ## [▶ Jogar agora no navegador](https://tata-caminhoneira-estradas-do-vale.workspace-de-3179.chatgpt.site/)
 
@@ -8,8 +8,8 @@ O endereço acima é público, não exige conta nem instalação e pode ser comp
 
 ### Como jogar
 
-1. Comece a entrega e siga até o toldo listrado da padaria.
-2. Freie, desça da cabine e leve a farinha até o balcão.
+1. Escolha o frete, desça na doca da central e carregue a pé. Entre no caminhão e siga o losango do minimapa.
+2. Freie, estacione perto da doca de destino e desça para entregar. O peso muda a aceleração, as curvas e a distância de frenagem.
 3. Volte ao caminhão ou abra o mapa para explorar o Vale, com três cidades e estradas que ligam a região.
 
 | Ação | Teclado |
@@ -18,6 +18,8 @@ O endereço acima é público, não exige conta nem instalação e pode ser comp
 | Frear | Espaço |
 | Entrar ou descer | E |
 | Abrir ou fechar o mapa | M |
+
+O minimapa fica visível na cabine e a pé. Toque nele ou pressione M para abrir o mapa grande. Segure S para frear; solte e pressione novamente para engatar a ré. Batidas podem reduzir o pagamento. O guincho leva o caminhão à central e desconta R$ 30 durante um frete carregado.
 
 Também há botões na tela para jogar por toque. Esta é uma versão em desenvolvimento; a edição de estrada sem fim é um protótipo separado.
 
