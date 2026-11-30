@@ -1,5 +1,5 @@
 function syncLifeChrome(){
- const live=isLife();$('wallet').hidden=!live;$('book-open').hidden=!live;
+ const live=isLife();$('farm-clock').hidden=!live;$('farm-energy').hidden=!live||show;$('farm-belt').hidden=!live||driving||show||!!pane;$('book-open').hidden=!live;
  $('drift').hidden=gameMode==='menu'||!driving||show;document.body.classList.toggle('life',live);
  $('drift').classList.toggle('sliding',sliding&&driving);$('drift').setAttribute('aria-pressed',String(sliding&&driving))
 }
