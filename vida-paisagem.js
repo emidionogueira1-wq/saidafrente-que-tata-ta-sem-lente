@@ -38,24 +38,32 @@ const terrainDetail=document.createElement('canvas');
 function createEstateMap(m){
  const r=seedMaker(571),b=villageEdge,k=2;terrainDetail.width=b.w*k;terrainDetail.height=b.h*k;
  const c=terrainDetail.getContext('2d');c.scale(k,k);c.translate(-b.x,-b.y);
- c.fillStyle='#8caa60';c.fillRect(b.x,b.y,b.w,b.h);
+ c.fillStyle='#8bb94e';c.fillRect(b.x,b.y,b.w,b.h);
  const ellipse=(x,y,rx,ry,color)=>{c.fillStyle=color;c.beginPath();c.ellipse(x,y,rx,ry,0,0,7);c.fill()};
- for(let i=0;i<800;i++)ellipse(b.x+r()*b.w,b.y+r()*b.h,5+r()*25,3+r()*13,['#94b367','#94ad62','#85a05b','#9bb66b'][i%4]);
+ for(let i=0;i<800;i++)ellipse(b.x+r()*b.w,b.y+r()*b.h,5+r()*25,3+r()*13,['#9bc956','#8fb74d','#82ae46','#9bc050'][i%4]);
  const pond=[[267,4820],[289,4884],[317,4940],[359,4986],[388,5021],[390,5078],[382,5111],[391,5150],[369,5200],[398,5240]];
- path(c,pond,'#799151',12);path(c,pond,'#c7b273',9.5);path(c,pond,'#487f84',7.5);path(c,pond,'#6da5a1',4);
+ path(c,pond,'#799151',12);path(c,pond,'#c7b273',9.5);path(c,pond,'#3e9ba7',7.5);path(c,pond,'#75c4bd',4);
  for(let i=0;i<19000;i++){
   const x=b.x+r()*b.w,y=b.y+r()*b.h;c.fillStyle=['#748f52','#aabe72','#91a45c','#bed17c','#789953'][i%5];c.fillRect(x,y,.35+r(),.4);
   if(i%9===0){c.fillStyle=i%3?'#f2c779':'#d4cc9b';c.fillRect(x,y-.5,.6,.5)}
  }
- for(const road of lanes){path(c,road,'#809650',13);path(c,road,'#bfab76',11);path(c,road,'#d8bd86',8);path(c,road,'#d0b380',.6)}
+ for(const road of lanes){path(c,road,'#809650',13);path(c,road,'#bfab76',11);path(c,road,'#e1b875',8);path(c,road,'#d0b380',.6)}
  for(const p of Object.values(places)){
   if(p.x>b.x+b.w)continue;ellipse(p.x,p.y+1,10,6,'#a99d6e');ellipse(p.x,p.y+1,9.5,5.5,'#cfb583')
  }
  const shortPaths=[[[638,5038],[638,5049]],[[662,5038],[662,5048]],[[614,5056],[618,5044]],[[724,5036],[724,5044]],[[397,5147],[397,5162]],[[566,5132],[566,5146]],[[504,4984],[505,5001]],[[354,5037],[354,5051]]];
  for(const p of shortPaths){path(c,p,'#ab936b',3.7);path(c,p,'#d1b582',3)}
+ // Small flowers and ground tufts tile without changing the walkable map.
+ for(let i=0;i<1350;i++){
+  const x=b.x+r()*b.w,y=b.y+r()*b.h;
+  if(Math.abs(x-638)<21&&Math.abs(y-5035)<15)continue;
+  c.fillStyle=i%4===0?'#658d3e':'#a9cb61';
+  c.fillRect(x,y,.4,1.2);c.fillRect(x+.5,y+.35,.38,.75);
+  if(i%9===0){c.fillStyle=i%2?'#ecc66d':'#f5e49b';c.fillRect(x-.25,y-.3,.84,.55)}
+ }
  for(const plot of fieldBeds){
-  const {x,y}=plot;c.fillStyle='#6f864f';c.fillRect(x-2.1,y-2.1,4.4,4.3);c.fillStyle='#9c7550';c.fillRect(x-1.9,y-1.9,4,3.9);
-  for(let n=0;n<4;n++){c.fillStyle='#745740';c.fillRect(x-1.55+n*.93,y-1.65,.45,3.3)}
+  const {x,y}=plot;c.fillStyle='#6f864f';c.fillRect(x-2.1,y-2.1,4.4,4.3);c.fillStyle='#ad7448';c.fillRect(x-1.9,y-1.9,4,3.9);
+  for(let n=0;n<4;n++){c.fillStyle='#855238';c.fillRect(x-1.55+n*.93,y-1.65,.45,3.3)}
  }
  for(let i=0;i<37;i++){const x=616+i*1.05,y=5041.5+Math.sin(i*.4)*.45;if(x>631&&x<650)continue;ellipse(x,y,.64,.34,'#547246');c.fillStyle=i%3?'#e9bb74':'#d18d96';c.fillRect(x-.2,y-.4,.5,.4)}
  for(let i=0;i<6;i++){const x=716+i*3.5;ellipse(x,5045,.85,.66,'#617b4c');ellipse(x,5044.8,.62,.36,i%2?'#b47c93':'#e1b975')}

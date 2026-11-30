@@ -91,6 +91,7 @@ function pollPad(t){
   else if(press(8))guidePad();
   else if(!show){
    if(press(0))activateControl('job');
+   if(press(10)&&isLife()&&!driving)cycleFarmSeed();
    if(press(2))activateControl('door');
    if(press(3))activateControl('other');
    if(press(11))activateControl('tow');

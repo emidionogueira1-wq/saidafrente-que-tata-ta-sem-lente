@@ -133,6 +133,7 @@ function locationName(){
  if(d===38&&!nearEstate(actor()))chosen='Estradas do Vale';return chosen
 }
 function lifeHud(){
+ syncFarmLayout();
  const bed=driving?null:nearbyBed(),id=driving?null:nearestPlace(),social=driving?'':nearestSocial(),p=peopleLife[social];
  setText(phase,'DIA '+life.day+' · '+['MANHÃ','TARDE','ENTARDECER'][lifePeriod()]+' · '+(rainyLife()?'CHUVA':'SOL'));
  setText(task,locationName());setText(hint,lifeMessageTime>0?lifeMessage:messageLife>0?message:

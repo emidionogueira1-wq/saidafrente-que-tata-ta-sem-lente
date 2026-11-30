@@ -52,6 +52,7 @@ function key(e,on){
   let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();
   if(gameMode==='menu')return;
   if(pane){if(on&&k==='escape')closeBook();return}
+  if(isLife()&&on&&!e.repeat&&/^[1-8]$/.test(k)&&!driving&&!show){e.preventDefault();useFarmSlot(Number(k)-1);return}
   if(isLife()&&k==='e'){e.preventDefault();if(on&&!e.repeat)lifeMain();return}
   if(fairActive()&&(k==='e'||k==='x')){e.preventDefault();if(on&&!e.repeat){if(k==='x')toggleTool();else campaignInteract(true)}return}
   if(!['w','a','s','d','e','m',' ','shift'].includes(k))return;
