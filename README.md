@@ -1,30 +1,34 @@
-# Tatá Caminhoneira: Estradas do Vale
+# Tatá Caminhoneira · Estradas do Vale
 
-Uma aventura de direção e exploração com **Tatá** ao volante. Veja a pista de dentro da cabine, dirija pela região e desça para continuar a pé. Escolha farinha para a **Padaria Aurora** (1,2 t) ou bobinas para a **Oficina Rio Claro** (4,8 t).
+**Feira depois da chuva** é uma campanha curta na Vila do Ipê. A chuva avariou o trator da cooperativa e cobriu de barro a rua da feira. Rita, o mecânico Zé e a feirante Aurora têm trabalho para Tatá.
 
-## [▶ Jogar agora no navegador](https://tata-caminhoneira-estradas-do-vale.workspace-de-3179.chatgpt.site/)
+[Site público de Estradas do Vale](https://tata-caminhoneira-estradas-do-vale.workspace-de-3179.chatgpt.site/)
 
-O endereço acima é público, não exige conta nem instalação e pode ser compartilhado diretamente. No celular, prefira a horizontal.
+## Jogar a campanha
 
-### Como jogar
+Escolha **Começar campanha**. Estacione, desça e pegue com Rita a correia do trator. Dirija até a horta de Zé na esquina ao norte. O losango no minimapa acompanha o objetivo. A transferência de carga exige o caminhão por perto.
 
-1. Escolha o frete, desça na doca da central e carregue a pé. Entre no caminhão e siga o losango do minimapa.
-2. Freie, estacione perto da doca de destino e desça para entregar. O peso muda a aceleração, as curvas e a distância de frenagem.
-3. Volte ao caminhão ou abra o mapa para explorar o Vale, com três cidades e estradas que ligam a região.
+Na horta, suba no trator e baixe a ceifadeira. Trabalhe as três fileiras amarelas. Avance e recue ao longo delas e use os controles laterais para alinhar a máquina. As plantas cortadas viram restolho. Depois, leve o trator à doca no lado sul da horta e transfira o milho ao caminhão.
 
-| Ação | Teclado |
+A feira fica a leste. Estacione antes do barro e assente as pranchas a pé, ou contorne a quadra pela rua paralela. Entregue o milho pessoalmente a Aurora para abrir as bancas. Os vizinhos mudam de conversa à medida que a feira se recupera.
+
+O progresso da campanha é salvo neste navegador. **Menu → Continuar campanha** retoma a posição, a colheita, a travessia e a reputação. Os veículos retomam parados. Depois do final, o menu também permite rejogar para experimentar o outro caminho.
+
+## Controles
+
+| Ação | Teclado ou tela |
 | --- | --- |
-| Dirigir ou caminhar | WASD ou setas |
-| Frear | Espaço |
-| Entrar ou descer | E |
-| Abrir ou fechar o mapa | M |
+| Acelerar, virar, caminhar ou alinhar o trator | WASD, setas ou botões direcionais |
+| Frear até parar | Espaço ou botão Frear |
+| Engatar a ré | Solte o freio e pressione S de novo |
+| Interagir, entrar ou sair | E ou botão indicado na tela |
+| Baixar ou erguer a ceifadeira | X ou botão da ceifadeira |
+| Abrir ou fechar o mapa regional | M ou toque no minimapa |
 
-O minimapa fica visível na cabine e a pé. Toque nele ou pressione M para abrir o mapa grande. Segure S para frear; solte e pressione novamente para engatar a ré. Batidas podem reduzir o pagamento. O guincho leva o caminhão à central e desconta R$ 30 durante um frete carregado.
+O botão **Menu → Fretes livres** abre os contratos de farinha para a padaria e de bobinas para a oficina. A carga altera aceleração e frenagem, colisões reduzem o pagamento e o guincho permite voltar à central. O mapa de 6 × 6 km liga a Vila do Ipê, o Alto da Serra e o Porto das Garças. Em celular, jogue na horizontal.
 
-Também há botões na tela para jogar por toque. Esta é uma versão em desenvolvimento; a edição de estrada sem fim é um protótipo separado.
+## Rodar esta versão
 
-### Arquivos
-
-O [arquivo principal do jogo](index.html) usa caminhos relativos e pode ser servido na raiz do GitHub Pages. Para rodar localmente, abra um terminal na pasta do projeto e execute `python -m http.server 8000`. Depois, visite `http://localhost:8000/`.
+Sirva a pasta com `python -m http.server 8000` e abra `http://localhost:8000/`. A entrada é `index.html`. Todos os arquivos do jogo são locais. A arte da campanha acrescenta um quiosque WebP de cerca de 23 KB e sprites de personagens, trator, implemento, plantações e bancas desenhados em Canvas.
 
 Projeto de **Emídio Nogueira**.

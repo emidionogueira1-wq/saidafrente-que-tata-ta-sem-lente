@@ -9,7 +9,7 @@ let state='choose',freight=null,depot=yard,bodyDamage=0,cargoDamage=0,earned=0,f
 let heading=truck.a,steer=0,braking=false,reverseReady=false,emergency=false,clock=0,lastImpact=-10;
 const held=new Set();
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-const mass=()=>state==='route'?freight.tonnes:0;
+const mass=()=>fairActive()?fairMass():state==='route'?freight.tonnes:0;
 function tell(text){message=text;messageLife=3}
 function choose(i){freight=contracts[i];state='load';depot=yard;fees=0;cargoDamage=0;receipt=''}
 function atDock(){return distance(truck,depot)<18&&distance(person,depot)<9}
@@ -48,6 +48,8 @@ function pedal(k,on){
 }
 function key(e,on){
   let k=({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[e.key]||e.key.toLowerCase();
+  if(gameMode==='menu')return;
+  if(fairActive()&&(k==='e'||k==='x')){e.preventDefault();if(on&&!e.repeat){if(k==='x')toggleTool();else campaignInteract(true)}return}
   if(!['w','a','s','d','e','m',' '].includes(k))return;
   e.preventDefault();keys[k]=on;if(e.repeat)return;pedal(k,on);
   if(on&&k==='m')mapToggle();
@@ -56,7 +58,7 @@ function key(e,on){
 onkeydown=e=>key(e,true);onkeyup=e=>key(e,false);
 for(const b of document.querySelectorAll('[data-k]')){
   const k=b.dataset.k;
-  b.onpointerdown=e=>{e.preventDefault();if(show)return;if(e.pointerType!=='touch')b.setPointerCapture(e.pointerId);held.add(k);pedal(k,true);b.classList.add('held')};
+  b.onpointerdown=e=>{e.preventDefault();if(show||gameMode==='menu')return;if(e.pointerType!=='touch')b.setPointerCapture(e.pointerId);held.add(k);pedal(k,true);b.classList.add('held')};
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>{held.delete(k);pedal(k,false);b.classList.remove('held')};
 }
 function slow(speed,amount){return Math.sign(speed)*Math.max(0,Math.abs(speed)-amount)}
@@ -68,8 +70,9 @@ function impact(){
   tell('Batida · engate a ré ou chame o guincho.')
 }
 function update(dt){
-  if(show)return;clock+=dt;messageLife=Math.max(0,messageLife-dt);
+  if(show||gameMode==='menu')return;clock+=dt;messageLife=Math.max(0,messageLife-dt);
   const down=k=>held.has(k)||keys[k],lr=+!!down('d')-+!!down('a');
+  if(fairActive()){tickFair(dt);if(onTractor()){driveTractor(dt,down,lr);return}}
   if(!driving){let fb=+!!down('s')-+!!down('w'),step=dt*4/Math.max(1,Math.hypot(lr,fb));if(lr||fb){heading=Math.atan2(fb,lr);move(person,lr*step,0);move(person,0,fb*step)}return}
   const tonnes=mass(),accel=5.2/(1+tonnes*.23),service=11/(1+tonnes*.12),onRoad=Math.abs(truck.x-940)<10&&truck.y>4800&&truck.y<5500||[0xff5a5753,0xff98d6ea].includes(ground(truck.x,truck.y));
   if(emergency||down(' ')){v=slow(v,dt*service*1.3);if(!v)emergency=false}
@@ -79,10 +82,12 @@ function update(dt){
   steer+=(lr-steer)*Math.min(1,dt*3.8);truck.a+=steer*Math.sign(v)*Math.min(1,Math.abs(v)/4)*dt*1.42/(1+Math.abs(v)*.043+tonnes*.055);
   const dx=Math.cos(truck.a)*v*dt,dy=Math.sin(truck.a)*v*dt;
   if(v){const bus=ambient(last/1000)[0],blocked=distance({x:truck.x+dx,y:truck.y+dy},bus)<3.2;
-    if(blocked||!move(truck,dx,dy))impact();else total+=Math.abs(v)*dt}
+    if(fairActive()&&blocksTruck(truck.x+dx,truck.y+dy)){v=0;tell('Barro fundo. Procure as pranchas na margem ou contorne a quadra.')}else if(blocked||!move(truck,dx,dy))impact();else total+=Math.abs(v)*dt}
 }
 function setText(el,val){if(el.textContent!==val)el.textContent=val}
 function hud(nearest){
+  if(gameMode==='menu')return;
+  if(fairActive()){campaignHud(nearest);return}
   let d=Math.round(distance(actor(),depot)),btn='',title='',msg='',badge='';
   const board=state==='choose'||state==='done';
   if(board){badge=state==='done'?'FRETE CONCLUÍDO':'CENTRAL DE FRETES';title=state==='done'?receipt:'Escolha a carga';msg='Padaria · 1,2 t · R$ 180   |   Oficina · 4,8 t · R$ 390';btn='Farinha'}
@@ -108,5 +113,5 @@ function renderRadar(t){
   if(!driving){mini.fillStyle='#332d31';mini.fillRect(69+(truck.x-p.x)*k,69+(truck.y-p.y)*k,7,7)}
   mini.save();mini.translate(72,72);mini.rotate(driving?truck.a:heading);mini.beginPath();mini.moveTo(9,0);mini.lineTo(-6,5);mini.lineTo(-3,0);mini.lineTo(-6,-5);mini.closePath();mini.lineWidth=2;mini.strokeStyle='#192f38';mini.fillStyle='#f5ffff';mini.fill();mini.stroke();mini.restore();
   mini.fillStyle='#142c37';mini.fillRect(3,3,14,15);mini.fillStyle='#fff4ce';mini.font='bold 12px monospace';mini.fillText('N',6,15);
-  setText($('radar-caption'),Math.round(distance(p,depot))+' m · '+(state==='route'?'Destino':'Central'))
+  setText($('radar-caption'),Math.round(distance(p,depot))+' m · '+(fairActive()?depot.short:(state==='route'?'Destino':'Central')))
 }

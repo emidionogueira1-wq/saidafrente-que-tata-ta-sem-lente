@@ -11,9 +11,10 @@ function ambient(clock) {
     {x:935,y:4760+t*7,type:'bus',h:3.6,w:3.6},
     {x:951,y:4953,type:'customer',h:1.75,w:.78},
     {x:929,y:4918+Math.abs(20-clock*.9%40),type:'walker',h:1.7,w:.75}
-  ];
+  ].concat(typeof fairObjects==='function'?fairObjects():[]);
 }
 function drawSprite(ctx,o,x,y,w,h){
+  if(o.fairArt){drawFairSprite(ctx,o,x,y,w,h);return true}
   if(o.type==='customer'||o.type==='walker'){
     ctx.save();ctx.translate(x,y);ctx.scale(w,h);
     ctx.fillStyle='#413f43';ctx.fillRect(-.29,-.43,.22,.43);ctx.fillRect(.08,-.43,.22,.43);
@@ -32,7 +33,7 @@ function pin(x,y,size){
   stamp(x,y-size*.4,'!', '#363238',size*.8)
 }
 function drawBeacon(W,H,horizon,f,cs,sn){
-  if(state==='done')return;let dx=depot.x-truck.x,dy=depot.y-truck.y,z=dx*cs+dy*sn;
+  if(!fairActive()&&state==='done')return;let dx=depot.x-truck.x,dy=depot.y-truck.y,z=dx*cs+dy*sn;
   if(z>2&&z<250){let x=W/2+(-dx*sn+dy*cs)*f/z;let y=horizon-1.9*f/z;pin(x,y,Math.min(22,Math.max(9,150/z)))}
 }
 function dashboard(W,H,speed){
@@ -48,7 +49,7 @@ function dashboard(W,H,speed){
   for(let i=0;i<6;i++)path(g,[[W*.79,y+base*(.17+i*.075)],[W*.92,y+base*(.17+i*.075)]],'#152426',2)
 }
 function streetMap(W,H){
-  const scale=3.2, X=x=>W/2+(x-person.x)*scale,Y=y=>H/2+(y-person.y)*scale;
+  const scale=walkingScale(), X=x=>W/2+(x-person.x)*scale,Y=y=>H/2+(y-person.y)*scale;
   // The regional atlas uses 4 m texels. Draw the nearby paving at walking scale.
   for(const [tx,ty] of towns){
     if(Math.abs(tx-person.x)>400||Math.abs(ty-person.y)>400)continue;
@@ -66,6 +67,7 @@ function streetMap(W,H){
       g.fillRect(X(tx+i*85),Y(ty+n),1,3*scale);g.fillRect(X(tx+n),Y(ty+i*85),3*scale,1)
     }
   }
+  if(fairActive())paintPlot(X,Y,scale);
   let near=[...sprites,...ambient(last/1000)].filter(o=>Math.abs(X(o.x)-W/2)<W/2+50&&Math.abs(Y(o.y)-H/2)<H/2+50).sort((a,b)=>a.y-b.y);
   for(let o of near){
     let w=o.w*scale;
@@ -80,9 +82,11 @@ function streetMap(W,H){
     let vent=mid(ridgeA,ridgeB);g.fillStyle='#684e48';g.fillRect(vent[0],vent[1]-3,3,4);g.fillStyle='#c4a38a';g.fillRect(vent[0]-.5,vent[1]-4,4,1.5);
     for(let k=.06;k<1;k+=.09){let point=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];path(g,[point(roof[0],roof[1],k),point(roof[3],roof[2],k)],'#d29164',1)}
   }
-  let xx=X(truck.x),yy=Y(truck.y);g.save();g.translate(xx,yy);g.rotate(truck.a+Math.PI/2);g.fillStyle='#302d31';g.fillRect(-4,-7,8,16);g.fillStyle='#e9a34b';g.fillRect(-3,-7,6,5);g.fillStyle='#43727c';g.fillRect(-2,-6,4,2);g.fillStyle='#ab7047';g.fillRect(-3,-1,6,9);g.restore();
-  const px=W/2,py=H/2;g.fillStyle='#263e44';g.fillRect(px-2,py,4,4);g.fillStyle='#e86d55';g.fillRect(px-3,py-4,6,5);g.fillStyle='#c48863';g.fillRect(px-2,py-7,4,4);g.fillStyle='#efb957';g.fillRect(px-3,py-8,7,2);
-  if(state!=='done'&&Math.abs(X(depot.x)-W/2)<W/2)pin(X(depot.x),Y(depot.y)-5,10)
+  let xx=X(truck.x),yy=Y(truck.y);g.save();g.translate(xx,yy);g.scale(scale/3.2,scale/3.2);g.rotate(truck.a+Math.PI/2);g.fillStyle='#302d31';g.fillRect(-4,-7,8,16);g.fillStyle='#e9a34b';g.fillRect(-3,-7,6,5);g.fillStyle='#43727c';g.fillRect(-2,-6,4,2);g.fillStyle='#ab7047';g.fillRect(-3,-1,6,9);
+  if(fairActive()&&campaign.step==='feira'){g.fillStyle='#e5c384';for(let i=0;i<4;i++)g.fillRect(-2+i%2*2.2,Math.floor(i/2)*3,1.9,2.8)}
+  g.restore();
+  if(!onTractor()){g.save();g.translate(W/2,H/2);g.scale(Math.max(1,scale/4),Math.max(1,scale/4));const px=0,py=0;g.fillStyle='#263e44';g.fillRect(px-2,py,4,4);g.fillStyle='#e86d55';g.fillRect(px-3,py-4,6,5);g.fillStyle='#c48863';g.fillRect(px-2,py-7,4,4);g.fillStyle='#efb957';g.fillRect(px-3,py-8,7,2);g.restore()}
+  if((fairActive()||state!=='done')&&Math.abs(X(depot.x)-W/2)<W/2)pin(X(depot.x),Y(depot.y)-5,10)
 }
 
 const architecture=['padaria','cinema','sobrado','oficina'];
