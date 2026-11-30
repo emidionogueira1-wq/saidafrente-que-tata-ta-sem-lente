@@ -6,7 +6,7 @@ const stops={
 };
 const rowXs=[928,923,918],rowYs=[4948,4945,4942,4939,4936,4933];
 const detour=[{x:940,y:4870,short:'Rua Norte'},{x:1025,y:4870,short:'Rua da Feira'}];
-function walkingScale(){return fairActive()&&(onTractor()||distance(person,stops.dock)<32||distance(person,stops.aurora)<25)?8:3.2}
+function walkingScale(){if(isLife())return nearEstate(person)?7.25:5.4;return fairActive()&&(onTractor()||distance(person,stops.dock)<32||distance(person,stops.aurora)<25)?8:3.2}
 const cropTotal=rowXs.length*rowYs.length;
 const chapters={
   rita:[1,'Rita','rita','A chuva rompeu a correia do trator. Procure Rita na central.'],
@@ -52,15 +52,17 @@ function resetWheel(){
   v=0;steer=0;emergency=false;show=false;messageLife=0;noticeTime=0;clearInputs();document.body.classList.remove('map')
 }
 function openMenu(){
+  if(isLife())saveLife();closeBook();
   if(fairActive())saveFair();
   if(gameMode==='free')freeSnapshot={truck:{...truck},person:{...person},depot,driving,heading,total,bodyDamage};
   resetWheel();gameMode='menu';$('start').hidden=false;document.body.classList.add('opening');
   const slot=sessionSlot;$('replay').hidden=slot?.story.step!=='final';setText($('begin'),slot?'Continuar campanha':'Começar campanha');
   setText($('save-note'),slot?'Salvo · '+chapters[slot.story.step][1]+' · '+slot.story.rep+' de reputação':'Progresso salvo neste navegador');
-  $('begin').focus({preventScroll:true})
+  syncLifeChrome();$('life-start').focus({preventScroll:true})
 }
 function leaveMenu(mode){
   resetWheel();gameMode=mode;$('start').hidden=true;document.body.classList.remove('opening');$('speaker').hidden=mode!=='campaign';
+  syncLifeChrome();if(mode==='life'){enterLife();return}
   if(mode==='free'){
     const f=freeSnapshot||{truck:{x:943,y:5040,a:-Math.PI/2},person:{x:946,y:5040},depot:yard,driving:true,heading:-Math.PI/2,total:0,bodyDamage:0};
     Object.assign(truck,f.truck);person={...f.person};depot=f.depot;driving=f.driving;heading=f.heading;total=f.total;bodyDamage=f.bodyDamage;return
@@ -75,7 +77,7 @@ $('replay').onclick=()=>{if(sessionSlot?.story.step==='final'){sessionSlot=null;
 addEventListener('pagehide',saveFair);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveFair()});
 function say(s){notice=s;noticeTime=5}
 function changeStep(next,points=0){
-  campaign.step=next;campaign.rep+=points;noticeTime=0;messageLife=0;updateDestination();saveFair()
+  campaign.step=next;campaign.rep+=points;if(next==='final')rewardLife(120,'Feira depois da chuva');noticeTime=0;messageLife=0;updateDestination();saveFair()
 }
 function closeTo(a,b,d){return distance(a,b)<=d}
 function nextStalk(){
@@ -190,10 +192,11 @@ function doSideAction(){
   }
   const id=otherNpc();if(id)say(neighbors[id].name+' · '+talks[id][campaign.step==='final'?2:chapters[campaign.step][0]===1?0:1])
 }
-job.onclick=()=>fairActive()?campaignInteract():action();
-other.onclick=()=>fairActive()?doSideAction():choose(1);
-door.onclick=()=>{if(fairActive()&&onTractor()){leaveTractor();return}useDoor();if(fairActive()){updateDestination();saveFair()}};
+job.onclick=()=>isLife()?lifeMain():fairActive()?campaignInteract():action();
+other.onclick=()=>isLife()?lifeSide():fairActive()?doSideAction():choose(1);
+door.onclick=()=>{if(isLife()){useDoor();saveLife();return}if(fairActive()&&onTractor()){leaveTractor();return}useDoor();if(fairActive()){updateDestination();saveFair()}};
 tow.onclick=()=>{
+  if(isLife()){Object.assign(truck,{x:642,y:5046,a:0});driving=true;v=0;bodyDamage=0;resetWheel();news('O guincho deixou o caminhão na fazenda.');saveLife();return}
   if(!fairActive()){recover();return}
   if(onTractor())leaveTractor();
   driving=true;Object.assign(truck,{x:943,y:5040,a:-Math.PI/2});resetWheel();bodyDamage=0;updateDestination();say('Guincho na central. A missão e a carga estão guardadas.');saveFair()
@@ -213,7 +216,7 @@ function campaignHud(nearest){
   setText(job,a?a[0]:'');job.hidden=!a;
   const alternate=driving&&step==='feira'&&!campaign.bridge;
   other.hidden=!alternate&&!near;setText(other,alternate?(preferredRoute==='bridge'?'Marcar desvio':'Marcar pranchas'):near?'Ouvir '+neighbors[near].name:'');
-  const driveText=v<-.1?'RÉ':Math.abs(v)<.1?'PARADO':emergency||braking?'FREANDO':'FRENTE';
+  const driveText=sliding?'DRIFT':v<-.1?'RÉ':Math.abs(v)<.1?'PARADO':emergency||braking?'FREANDO':'FRENTE';
   setText($('meters'),onTractor()?'TRATOR · '+(campaign.tool?'CEIFADEIRA BAIXA':'CEIFADEIRA ERGUIDA')+' · '+campaign.cut.length+'/'+cropTotal:
     (driving?driveText+' · '+Math.round(Math.abs(v)*3.6)+' km/h':'A PÉ')+(step==='peca'?' · Correia a bordo':step==='feira'?' · Milho 2,6 t':'')+(bodyDamage?' · Avaria '+bodyDamage+'%':''));
   setText(door,onTractor()?'Sair do trator':driving?(Math.abs(v)>.35?'Frear':'Descer'):'Entrar');
@@ -223,4 +226,3 @@ function campaignHud(nearest){
   setText(document.querySelector('[data-k=s]'),driving?'Freio / ré':'Recuar');
   setText(info,show?'Mapa regional · 6 × 6 km':nearest[2]);
 }
-openMenu()

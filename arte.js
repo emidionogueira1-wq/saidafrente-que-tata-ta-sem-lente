@@ -11,9 +11,10 @@ function ambient(clock) {
     {x:935,y:4760+t*7,type:'bus',h:3.6,w:3.6},
     {x:951,y:4953,type:'customer',h:1.75,w:.78},
     {x:929,y:4918+Math.abs(20-clock*.9%40),type:'walker',h:1.7,w:.75}
-  ].concat(typeof fairObjects==='function'?fairObjects():[]);
+  ].concat(fairObjects(),isLife()?lifeFigures(clock):[]);
 }
 function drawSprite(ctx,o,x,y,w,h){
+  if(o.skin){paintLifeObject(ctx,o,x,y,w,h);if(o.social&&!driving&&Math.abs(x-ctx.canvas.width/2)<130&&Math.abs(y-ctx.canvas.height/2)<95){ctx.save();ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#263739';ctx.fillStyle='#fff1cb';ctx.strokeText(o.social,x,y-h-4);ctx.fillText(o.social,x,y-h-4);ctx.restore()}return true}
   if(o.fairArt){drawFairSprite(ctx,o,x,y,w,h);return true}
   if(o.type==='customer'||o.type==='walker'){
     ctx.save();ctx.translate(x,y);ctx.scale(w,h);
@@ -33,7 +34,7 @@ function pin(x,y,size){
   stamp(x,y-size*.4,'!', '#363238',size*.8)
 }
 function drawBeacon(W,H,horizon,f,cs,sn){
-  if(!fairActive()&&state==='done')return;let dx=depot.x-truck.x,dy=depot.y-truck.y,z=dx*cs+dy*sn;
+  if(!isLife()&&!fairActive()&&state==='done')return;let dx=depot.x-truck.x,dy=depot.y-truck.y,z=dx*cs+dy*sn;
   if(z>2&&z<250){let x=W/2+(-dx*sn+dy*cs)*f/z;let y=horizon-1.9*f/z;pin(x,y,Math.min(22,Math.max(9,150/z)))}
 }
 function dashboard(W,H,speed){
@@ -67,11 +68,13 @@ function streetMap(W,H){
       g.fillRect(X(tx+i*85),Y(ty+n),1,3*scale);g.fillRect(X(tx+n),Y(ty+i*85),3*scale,1)
     }
   }
+  paintEstateGround(X,Y,scale);if(isLife())paintLifeDetails(X,Y,scale);
   if(fairActive())paintPlot(X,Y,scale);
   let near=[...sprites,...ambient(last/1000)].filter(o=>Math.abs(X(o.x)-W/2)<W/2+50&&Math.abs(Y(o.y)-H/2)<H/2+50).sort((a,b)=>a.y-b.y);
   for(let o of near){
     let w=o.w*scale;
     if(!['house','tower','bakery'].includes(o.type)){drawSprite(g,o,X(o.x),Y(o.y),w,o.h*scale*.78);continue}
+    if(o.skin||isLife()){const im=o.skin?lifeArtFor(o.skin):streetArt[buildingModel(o).name];paintWorldArt(g,im,X(o.x),Y(o.y),w*1.2,w*1.2*(im?.height||1)/(im?.width||1));continue}
     const model=buildingModel(o),corners=model.verts.map(q=>[X(q.x),Y(q.y)]),rise=Math.min(w*.6,model.h*scale*.5);
     const roof=corners.map(([x,y])=>[x+rise*.18,y-rise]);const frontWall=corners.map((q,i)=>[q,corners[(i+1)%4],roof[(i+1)%4],roof[i]]);
     for(let i=0;i<4;i++){const wall=frontWall[i],xs=wall.map(q=>q[0]),ys=wall.map(q=>q[1]);g.save();g.beginPath();for(let q of wall)g.lineTo(...q);g.closePath();g.clip();g.fillStyle='#a77b69';g.fill();let im=streetArt[model.name+(i===0?'-frente':'-lateral')];if(im.complete&&im.naturalWidth)g.drawImage(im,0,im.height*.4,im.width,im.height*.6,Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));g.restore()}
@@ -82,11 +85,15 @@ function streetMap(W,H){
     let vent=mid(ridgeA,ridgeB);g.fillStyle='#684e48';g.fillRect(vent[0],vent[1]-3,3,4);g.fillStyle='#c4a38a';g.fillRect(vent[0]-.5,vent[1]-4,4,1.5);
     for(let k=.06;k<1;k+=.09){let point=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];path(g,[point(roof[0],roof[1],k),point(roof[3],roof[2],k)],'#d29164',1)}
   }
-  let xx=X(truck.x),yy=Y(truck.y);g.save();g.translate(xx,yy);g.scale(scale/3.2,scale/3.2);g.rotate(truck.a+Math.PI/2);g.fillStyle='#302d31';g.fillRect(-4,-7,8,16);g.fillStyle='#e9a34b';g.fillRect(-3,-7,6,5);g.fillStyle='#43727c';g.fillRect(-2,-6,4,2);g.fillStyle='#ab7047';g.fillRect(-3,-1,6,9);
+  let xx=X(truck.x),yy=Y(truck.y);if(isLife()){paintWorldArt(g,farmArtwork.caminhao,xx,yy+scale*.7,scale*5.6,scale*3.8)}else{g.save();g.translate(xx,yy);g.scale(scale/3.2,scale/3.2);g.rotate(truck.a+Math.PI/2);g.fillStyle='#302d31';g.fillRect(-4,-7,8,16);g.fillStyle='#e9a34b';g.fillRect(-3,-7,6,5);g.fillStyle='#43727c';g.fillRect(-2,-6,4,2);g.fillStyle='#ab7047';g.fillRect(-3,-1,6,9);
   if(fairActive()&&campaign.step==='feira'){g.fillStyle='#e5c384';for(let i=0;i<4;i++)g.fillRect(-2+i%2*2.2,Math.floor(i/2)*3,1.9,2.8)}
-  g.restore();
-  if(!onTractor()){g.save();g.translate(W/2,H/2);g.scale(Math.max(1,scale/4),Math.max(1,scale/4));const px=0,py=0;g.fillStyle='#263e44';g.fillRect(px-2,py,4,4);g.fillStyle='#e86d55';g.fillRect(px-3,py-4,6,5);g.fillStyle='#c48863';g.fillRect(px-2,py-7,4,4);g.fillStyle='#efb957';g.fillRect(px-3,py-8,7,2);g.restore()}
-  if((fairActive()||state!=='done')&&Math.abs(X(depot.x)-W/2)<W/2)pin(X(depot.x),Y(depot.y)-5,10)
+  g.restore()}
+  if(isLife())paintTata(W/2,H/2,scale);else if(!onTractor()){g.save();g.translate(W/2,H/2);g.scale(Math.max(1,scale/4),Math.max(1,scale/4));const px=0,py=0;g.fillStyle='#263e44';g.fillRect(px-2,py,4,4);g.fillStyle='#e86d55';g.fillRect(px-3,py-4,6,5);g.fillStyle='#c48863';g.fillRect(px-2,py-7,4,4);g.fillStyle='#efb957';g.fillRect(px-3,py-8,7,2);g.restore()}
+  if(isLife()&&(rainyLife()||lifePeriod()===2)){
+    g.fillStyle=rainyLife()?'#27435323':'#4c2c5140';g.fillRect(0,0,W,H);
+    if(rainyLife())for(let i=0;i<42;i++){const x=(i*67+clock*23)%W,y=(i*53+clock*190)%H;path(g,[[x,y],[x-2,y+7]],'#b3d3df91',1)}
+  }
+  if((isLife()||fairActive()||state!=='done')&&Math.abs(X(depot.x)-W/2)<W/2)pin(X(depot.x),Y(depot.y)-5,10)
 }
 
 const architecture=['padaria','cinema','sobrado','oficina'];

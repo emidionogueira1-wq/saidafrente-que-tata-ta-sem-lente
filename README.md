@@ -1,3 +1,14 @@
+# A Vida de Tatá · Fazenda Boa Vista
+
+**[Jogar no navegador](https://tata-caminhoneira-estradas-do-vale.workspace-de-3179.chatgpt.site/)**
+
+Tatá cuida da Fazenda Boa Vista e da vida com Esther, sua namorada. Douglas, seu melhor amigo, passa na vila. Alceu e Anakin ficam no terreiro e na varanda.
+
+- Prepare a terra, semeie feijão, milho e abóbora, regue e durma para avançar o dia. A chuva rega a lavoura; trabalhar gasta energia.
+- Venda na vila, faça entregas a Esther e Douglas, cuide dos pets e reinvista em irrigação, galinheiro, pomar, moinho, meliponário e coreto.
+- Use WASD ou setas para caminhar, E para interagir e M para o mapa. No celular, use os botões na tela com o aparelho deitado. A agenda do caderno mostra os vínculos.
+- A fazenda salva neste navegador. A campanha Feira Depois da Chuva e os fretes livres continuam no menu.
+
 # Tatá Caminhoneira · Estradas do Vale
 
 **Feira depois da chuva** é uma campanha curta na Vila do Ipê. A chuva avariou o trator da cooperativa e cobriu de barro a rua da feira. Rita, o mecânico Zé e a feirante Aurora têm trabalho para Tatá.
